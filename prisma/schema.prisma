@@ -1,0 +1,21 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+// 이게 수정될 때마다 npx prisma migrate dev 를 다시 해서 최신 상태의 타입을 유지할 수 있음
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Entry {
+  id  Int @id @default(autoincrement())
+  content String
+  CreatedAt DateTime @ default(now())
+}
