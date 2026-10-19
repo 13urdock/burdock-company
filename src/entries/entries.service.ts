@@ -25,6 +25,15 @@ export class EntriesService {
     })
   }
 
+  // 오늘의 논리적 날짜(새벽 5시 기준)를 'YYYY-MM-DD' 로 반환. Notion 날짜 property 용.
+  getTodayDateString(): string {
+    const { startOfDay } = this.getTodayRange();
+    const y = startOfDay.getFullYear();
+    const m = String(startOfDay.getMonth() + 1).padStart(2, '0');
+    const d = String(startOfDay.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   // 오늘 작성된 etnries 전부 조회. 오늘의 시작: 새벽 5시
   async findToday(){
     const { startOfDay, endOfDay } = this.getTodayRange();
