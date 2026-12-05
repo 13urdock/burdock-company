@@ -7,6 +7,8 @@ export interface DraftReflection {
   what: string; // 다듬어진 회고 한 줄
   category: Category; // keep(잘한 점) / learned(배운 점) / problem(이슈)
   tags: string[]; // 여러 개 가능
+  situation: string; // 해결 / 상황 (메모에 없으면 '')
+  action: string; // 액션 = 다음에 할 일 (메모에 없으면 '')
 }
 
 export interface OrganizeResult {

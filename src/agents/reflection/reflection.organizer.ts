@@ -50,6 +50,8 @@ export function validateOrganizeResult(obj: unknown): OrganizeResult {
       tags: Array.isArray(r.tags)
         ? r.tags.map((t: any) => String(t).trim()).filter(Boolean)
         : [],
+      situation: typeof r.situation === 'string' ? r.situation.trim() : '',
+      action: typeof r.action === 'string' ? r.action.trim() : '',
     }));
 
   const followUps: string[] = Array.isArray(o.followUps)

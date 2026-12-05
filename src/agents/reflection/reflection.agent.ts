@@ -194,6 +194,8 @@ export class ReflectionAgent implements Agent<
       category: r.category,
       text: r.what,
       tags: r.tags,
+      situation: r.situation,
+      action: r.action,
     }));
     const categories = organized.reflections.map((r) => r.category);
     const tags = organized.reflections.flatMap((r) => r.tags);
@@ -240,7 +242,11 @@ export class ReflectionAgent implements Agent<
       reflections
         .map(
           (r, i) =>
-            `${i + 1}. [${r.category}] ${r.what}  (태그: ${r.tags.join(', ') || '없음'})`,
+            `${i + 1}. [${r.category}] ${r.what}  (태그: ${r.tags.join(', ') || '없음'})` +
+            (r.situation ? `
+  해결/상황: ${r.situation}` : '') +
+            (r.action ? `
+  액션: ${r.action}` : ''),
         )
         .join('\n');
     if (followUps.length > 0) {

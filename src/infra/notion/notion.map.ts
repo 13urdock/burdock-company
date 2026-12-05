@@ -47,25 +47,32 @@ export const NOTION_DBS: { [K in NotionDbKey]: DbDef<NotionDbProps[K]> } = {
 };
 
 /**
- * 일간 회고 본문 섹션. category → 헤딩.
- * ⚠️ 임시 구조. Annie 의 Notion 일간회고 템플릿을 scripts/notion-template-dump.ts 로 덤프한 뒤
- *    헤딩 이름·순서를 여기에 맞춘다. (템플릿이 바뀌어도 이 상수만 고치면 됨)
+ * 일간 회고 본문 구조 = Annie 의 Notion "일간회고" 템플릿.
+ * 항목마다: 분류 라벨(배운 것/문제/잘한 것) → 내용 → 해결 / 상황 → 액션.
+ * 템플릿 문구가 바뀌면 이 상수만 고치면 됨.
  */
-export const DAILY_TEMPLATE: { category: string; heading: string }[] = [
-  { category: 'keep', heading: '잘한 점 (Keep)' },
-  { category: 'learned', heading: '배운 점 (Learned)' },
-  { category: 'problem', heading: '문제 · 이슈 (Problem)' },
-];
+export const DAILY_TEMPLATE = {
+  labels: { learned: '배운 것', problem: '문제', keep: '잘한 것' } as Record<
+    string,
+    string
+  >,
+  situation: '해결 / 상황',
+  action: '액션',
+};
 
 export interface DailySectionItem {
   category: string;
   text: string;
   tags: string[];
+  situation: string; // '' 이면 해당 파트 생략
+  action: string; // '' 이면 해당 파트 생략
 }
 
 /**
- * 항목들 → Notion children 블록 (heading_2 + bulleted_list_item).
- * 비어 있는 섹션은 만들지 않는다. label 이 있으면 맨 위에 구분선 + 작은 제목(같은 날 추가분 표시).
+ * 항목들 → Notion children 블록. 항목 순서대로:
+ *   heading_3(분류 라벨) → 내용 paragraph → [굵게 "해결 / 상황" + 내용] → [굵게 "액션" + 내용]
+ * 항목 사이에는 divider (마지막 뒤엔 없음).
+ * label 이 있으면 맨 위에 구분선 + 작은 제목(같은 날 추가분 표시).
  */
 export function buildDailyBlocks(
   items: DailySectionItem[],
@@ -73,23 +80,38 @@ export function buildDailyBlocks(
 ): any[] {
   const blocks: any[] = [];
   if (label) {
-    blocks.push({ object: 'block', type: 'divider', divider: {} });
+    blocks.push(divider());
     blocks.push(heading('heading_3', label));
   }
-  for (const sec of DAILY_TEMPLATE) {
-    const inSec = items.filter((i) => i.category === sec.category);
-    if (inSec.length === 0) continue;
-    blocks.push(heading('heading_2', sec.heading));
-    for (const i of inSec) {
-      const tagText = i.tags.length ? `  #${i.tags.join(' #')}` : '';
-      blocks.push({
-        object: 'block',
-        type: 'bulleted_list_item',
-        bulleted_list_item: { rich_text: text(i.text + tagText) },
-      });
+  items.forEach((i, idx) => {
+    if (idx > 0) blocks.push(divider());
+    blocks.push(
+      heading('heading_3', DAILY_TEMPLATE.labels[i.category] ?? i.category),
+    );
+    const tagText = i.tags.length ? `  #${i.tags.join(' #')}` : '';
+    blocks.push(paragraph(i.text + tagText));
+    if (i.situation) {
+      blocks.push(paragraph(DAILY_TEMPLATE.situation, true));
+      blocks.push(paragraph(i.situation));
     }
-  }
+    if (i.action) {
+      blocks.push(paragraph(DAILY_TEMPLATE.action, true));
+      blocks.push(paragraph(i.action));
+    }
+  });
   return blocks;
+}
+
+function divider() {
+  return { object: 'block', type: 'divider', divider: {} };
+}
+
+function paragraph(content: string, bold = false) {
+  return {
+    object: 'block',
+    type: 'paragraph',
+    paragraph: { rich_text: text(content, bold) },
+  };
 }
 
 function heading(type: 'heading_2' | 'heading_3', content: string) {
@@ -97,8 +119,14 @@ function heading(type: 'heading_2' | 'heading_3', content: string) {
 }
 
 /** rich_text 1개당 2000자 제한 */
-function text(content: string) {
-  return [{ type: 'text', text: { content: content.slice(0, 2000) } }];
+function text(content: string, bold = false) {
+  return [
+    {
+      type: 'text',
+      text: { content: content.slice(0, 2000) },
+      ...(bold ? { annotations: { bold: true } } : {}),
+    },
+  ];
 }
 
 function uniq(xs: string[]) {
