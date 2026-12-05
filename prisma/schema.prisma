@@ -1,12 +1,11 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
 // 이게 수정될 때마다 npx prisma migrate dev 를 다시 해서 최신 상태의 타입을 유지할 수 있음
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
   moduleFormat = "cjs"
 }
 
@@ -14,8 +13,41 @@ datasource db {
   provider = "sqlite"
 }
 
+// 원시 메모. kind 로 회고/트레이딩/학습 메모를 구분
 model Entry {
-  id  Int @id @default(autoincrement())
-  content String
-  CreatedAt DateTime @ default(now())
+  id        Int      @id @default(autoincrement())
+  content   String
+  kind      String   @default("reflection") // reflection | trading | study
+  CreatedAt DateTime @default(now())
+
+  @@index([kind, CreatedAt])
+}
+
+// 봇 실행 로그 — 학습도우미봇(F)의 입력원
+model AgentRun {
+  id        Int      @id @default(autoincrement())
+  agentId   String
+  userId    String
+  trigger   String // 'command:!회고' | 'schedule:morning'
+  ok        Boolean
+  summary   String
+  data      String? // JSON 직렬화
+  error     String?
+  startedAt DateTime
+  endedAt   DateTime @default(now())
+
+  @@index([agentId, startedAt])
+  @@index([startedAt])
+}
+
+// 봇 장기 상태 — E유형(커리큘럼·학습비서·매매패턴)
+model AgentState {
+  id        Int      @id @default(autoincrement())
+  agentId   String
+  userId    String
+  key       String
+  value     String // JSON 직렬화
+  updatedAt DateTime @updatedAt
+
+  @@unique([agentId, userId, key])
 }
