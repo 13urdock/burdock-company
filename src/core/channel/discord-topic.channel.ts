@@ -17,6 +17,10 @@ export class DiscordTopicChannel implements Channel {
     private readonly userId: string,
   ) {}
 
+  get id(): string {
+    return this.target.id;
+  }
+
   /** 이 채널에 처음 올린 메시지의 점프 링크 (아직 없으면 undefined) */
   get firstUrl(): string | undefined {
     return this.first?.url;

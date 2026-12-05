@@ -12,6 +12,8 @@ export type AskResult =
 /** 출력 채널. oneway 채널의 ask 는 항상 'unsupported' 를 반환한다. */
 export interface Channel {
   readonly kind: 'interactive' | 'oneway';
+  /** 실제로 대화가 오가는 Discord 채널 id (없으면 ''). 진행 중 대화 판별용 */
+  readonly id: string;
   send(text: string): Promise<void>;
   ask(spec: AskSpec): Promise<AskResult>;
 }

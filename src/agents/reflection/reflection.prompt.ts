@@ -18,6 +18,14 @@ export const REFLECTION_SYSTEM = `당신은 사용자의 하루 회고를 정리
    - situation (해결 / 상황): 무슨 일이 있었는지, 맥락, 어떻게 해결했는지
    - action (액션): 사용자가 다음에 하겠다고 말한 것
    메모에 해당 내용이 없으면 반드시 빈 문자열 "" 로 둡니다. 절대 지어내지 마세요.
+8. "이전 정리 결과"와 "사용자 대화"가 주어질 수 있습니다. 대화는 메모가 아니라, 이전 정리 결과를 본 사용자가 한 말입니다.
+   - 회고 내용을 보충하는 말(추천 질문에 대한 답, 덧붙인 생각·상황·다음 할 일)은 해당 항목에 반영하거나, 새 내용이면 새 항목으로 만듭니다.
+   - 정리 방식에 대한 지시(합치기·나누기·분류 변경·제목 변경·삭제)는 "이전 정리 결과"의 번호 기준으로 따릅니다.
+     지시 문장 자체("2랑 5 합치자" 등)는 어떤 필드(what/title/situation/action/tags)에도 넣지 않습니다.
+   - 번호나 지시가 무엇을 가리키는지 알 수 없으면 추측하지 말고 그대로 두고, followUps 로 물어봅니다.
+   - 지시가 없는 항목은 이전 정리 결과를 최대한 유지합니다.
+   - 오늘의 메모 중 이미 이전 정리 결과에 반영된 내용은 새 항목으로 중복해서 만들지 않습니다. 반영 안 된 새 메모만 추가로 정리합니다.
+   - 사실을 지어내지 않습니다.
 
 반드시 아래 JSON "만" 출력하세요. 설명·코드펜스 없이 순수 JSON:
 {
@@ -27,9 +35,44 @@ export const REFLECTION_SYSTEM = `당신은 사용자의 하루 회고를 정리
   "followUps": ["질문 문자열", ...]
 }`;
 
-export function buildReflectionUser(entries: { content: string }[]): string {
-  return (
+/** 이전 정리 결과의 항목 (Discord 미리보기와 같은 번호로 보여준다) */
+export interface PreviousItem {
+  title: string;
+  what: string;
+  category: string;
+  tags: string[];
+  situation: string;
+  action: string;
+}
+
+export function buildReflectionUser(
+  entries: { content: string }[],
+  opts: { previous?: PreviousItem[]; chat?: string[] } = {},
+): string {
+  const parts = [
     '다음은 오늘의 메모들입니다:\n' +
-    entries.map((e, i) => `${i + 1}. ${e.content}`).join('\n')
-  );
+      (entries.length
+        ? entries.map((e, i) => `${i + 1}. ${e.content}`).join('\n')
+        : '(없음)'),
+  ];
+  if (opts.previous?.length) {
+    parts.push(
+      '이전 정리 결과 (사용자가 본 미리보기, 번호 동일):\n' +
+        opts.previous
+          .map(
+            (r, i) =>
+              `${i + 1}. [${r.category}] ${r.title}\n   what: ${r.what}\n   tags: ${r.tags.join(', ')}` +
+              (r.situation ? `\n   해결/상황: ${r.situation}` : '') +
+              (r.action ? `\n   액션: ${r.action}` : ''),
+          )
+          .join('\n'),
+    );
+  }
+  if (opts.chat?.length) {
+    parts.push(
+      '사용자 대화 (이전 정리 결과를 보고 한 말, 순서대로):\n' +
+        opts.chat.map((c) => `- ${c}`).join('\n'),
+    );
+  }
+  return parts.join('\n\n');
 }

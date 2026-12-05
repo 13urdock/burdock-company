@@ -3,7 +3,12 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { Day } from '../../core/time/day-boundary';
 
 /** 원시 메모의 종류. 봇마다 자기 kind 의 메모만 읽는다. */
-export const ENTRY_KINDS = ['reflection', 'trading', 'study'] as const;
+export const ENTRY_KINDS = [
+  'reflection',
+  'reflection-chat', // 회고 정리 대기 중 나눈 대화 (정리 지시·추천 질문 답). 메모와 분리 (F-3)
+  'trading',
+  'study',
+] as const;
 export type EntryKind = (typeof ENTRY_KINDS)[number];
 
 @Injectable()

@@ -11,6 +11,10 @@ export class DiscordPushChannel implements Channel {
     private readonly channelId: string = process.env.DISCORD_CHANNEL_ID ?? '',
   ) {}
 
+  get id(): string {
+    return this.channelId;
+  }
+
   async send(text: string): Promise<void> {
     if (!this.channelId) throw new Error('DISCORD_CHANNEL_ID 가 설정되지 않음');
     const channel = await this.client.channels.fetch(this.channelId);

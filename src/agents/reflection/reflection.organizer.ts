@@ -13,12 +13,24 @@ import {
 export class ReflectionOrganizer {
   constructor(private readonly llm: LlmService) {}
 
-  async organize(entries: { content: string }[]): Promise<OrganizeResult> {
-    if (entries.length === 0) return { reflections: [], followUps: [] };
+  /**
+   * previous: 사용자가 마지막으로 본 정리 결과 (번호 지시 해석용)
+   * chat: 정리 대기 중 사용자가 한 말 (F-3). 메모가 아니라 피드백으로 다룬다.
+   */
+  async organize(
+    entries: { content: string }[],
+    opts: { previous?: OrganizeResult; chat?: string[] } = {},
+  ): Promise<OrganizeResult> {
+    const hasPrevious = !!opts.previous?.reflections.length;
+    if (entries.length === 0 && !hasPrevious)
+      return { reflections: [], followUps: [] };
 
     return this.llm.completeJson(
       REFLECTION_SYSTEM,
-      buildReflectionUser(entries),
+      buildReflectionUser(entries, {
+        previous: opts.previous?.reflections,
+        chat: opts.chat,
+      }),
       validateOrganizeResult,
       1,
       8000, // 항목마다 해결/상황·액션까지 쓰므로 여유 있게 (한국어는 토큰을 많이 씀)

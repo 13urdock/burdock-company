@@ -3,9 +3,10 @@ import { DiscordGateway } from './discord.gateway';
 import { EntriesModule } from '../../shared/entries/entries.module';
 import { AgentsModule } from '../../core/agent/agents.module';
 import { RouterModule } from '../../core/router/router.module';
+import { StateModule } from '../../core/state/state.module';
 
 @Module({
-  imports: [EntriesModule, AgentsModule, RouterModule],
+  imports: [EntriesModule, AgentsModule, RouterModule, StateModule],
   providers: [DiscordGateway],
   exports: [DiscordGateway],
 })

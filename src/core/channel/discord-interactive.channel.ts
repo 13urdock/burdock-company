@@ -9,6 +9,10 @@ export class DiscordInteractiveChannel implements Channel {
 
   constructor(private readonly message: Message) {}
 
+  get id(): string {
+    return this.message.channelId;
+  }
+
   async send(text: string): Promise<void> {
     for (const chunk of splitMessage(text)) {
       await this.message.reply(chunk);
