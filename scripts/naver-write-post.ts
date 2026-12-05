@@ -17,7 +17,8 @@
  *
  * 흐름:
  *   1) 폴더 검증(제목·본문 없으면 그 글은 시작 안 함)
- *   2) 브라우저 1개로 글마다 새 탭 → 작성 → 서식 → 임시저장(카운트 증가로 성공 확인)
+ *   2) 브라우저·탭 1개로 순서대로: 작성 → 서식 → 본문 가운데 정렬 → 임시저장(카운트 증가로 성공 확인)
+ *      → 같은 탭에서 바로 다음 글쓰기 (글마다 세션을 새로 불러오지 않음)
  *   3) 전체 결과를 Discord(DISCORD_BOT_TOKEN + DISCORD_CHANNEL_ID)로 알림
  *   4) 알림이 성공하면, 임시저장 '성공한' 글의 폴더만 삭제 (--keep 이면 안 지움)
  *
@@ -33,7 +34,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { chromium, Browser, Frame, Page } from 'playwright';
+import { chromium, BrowserContext, Frame, Page } from 'playwright';
 import { REST, Routes } from 'discord.js';
 import * as dotenv from 'dotenv';
 import { parsePostMd, normalizeLooseMarkdown, listPostDirs, readManifest, ImageManifest, Seg } from './blog/post-md';
@@ -70,7 +71,14 @@ const SEL = {
   bgSwatch: (hex: string) => `button.se-color-palette[data-color="${hex}"]`,
   saveBtn: 'button[data-click-area="tpb.save"]',
   saveCount: 'button[data-click-area="tpb*s.count"]',
+  // 상단 툴바 '정렬 열기' 드롭다운 (data/format-fontsize.html 에서 확인)
+  alignOpen: 'button[data-group="propertyToolbar"][data-name="align-drop-down-with-justify"]',
+  // 열린 목록의 옵션. 옵션 덤프가 아직 없어 data-value / 클래스 두 가지로 찾음(플로팅 툴바·여는 버튼 제외)
+  alignOption: (v: string) =>
+    `button[data-value="${v}"]:not([data-group="contentsToolbar"]), ` +
+    `button[class*="align-${v}"]:not([data-group="contentsToolbar"]):not([data-name="align-drop-down-with-justify"])`,
 };
+const CENTER_CLASS = 'se-text-paragraph-align-center'; // 가운데 정렬된 문단에 붙는 클래스
 
 const HIGHLIGHT_BG = '#fff8b2'; // 연한 노랑
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|bmp)$/i;
@@ -99,6 +107,38 @@ async function getEditorFrame(page: Page, timeoutMs = 30000): Promise<Frame> {
     await page.waitForTimeout(500);
   }
   throw new Error('에디터 프레임(PostWriteForm)을 못 찾음.');
+}
+
+const WRITE_URL = () => `https://blog.naver.com/${BLOG_ID}?Redirect=Write&`;
+
+/** 글쓰기 화면을 연다. 네이버 '네트워크 환경이 불안정합니다' 차단 페이지면 20초 쉬고 1번 더. */
+async function openEditor(page: Page): Promise<Frame> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await page.goto(WRITE_URL(), { waitUntil: 'domcontentloaded' });
+    try {
+      return await getEditorFrame(page);
+    } catch (e: any) {
+      let blocked = false;
+      for (const f of page.frames()) {
+        if ((await f.getByText('네트워크 환경이 불안정').count().catch(() => 0)) > 0) blocked = true;
+      }
+      const why = blocked ? '네이버 차단 페이지(네트워크 환경이 불안정합니다)' : (e?.message ?? String(e));
+      if (attempt === 2) throw new Error(why);
+      console.log(`  [재시도] 에디터 열기 실패: ${why} → 20초 후 다시`);
+      await page.waitForTimeout(20000);
+    }
+  }
+  throw new Error('unreachable');
+}
+
+/** 작업용 탭 1개. 다음 글로 넘어갈 때 '페이지를 떠나시겠습니까?' 가 뜨면 '떠나기'.
+ *  (리스너를 달면 Playwright 기본 자동닫기가 꺼지므로 나머지 대화상자는 기존처럼 dismiss) */
+async function newWorkPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage();
+  page.on('dialog', (d) => {
+    (d.type() === 'beforeunload' ? d.accept() : d.dismiss()).catch(() => {});
+  });
+  return page;
 }
 
 /** 에디터 진입 시 뜨는 팝업들을 닫는다.
@@ -396,9 +436,75 @@ async function formatLine(page: Page, frame: Frame, b: any, occurrence: number) 
   }
 }
 
+// ─────────────────────────── 본문 가운데 정렬 ───────────────────────────
+
+/** 상단 툴바 '정렬 열기' → 옵션(v) 클릭. 옵션을 못 찾으면 후보 버튼 속성을 찍고 false. */
+async function setAlign(page: Page, frame: Frame, v: 'center' | 'left'): Promise<boolean> {
+  await frame.locator(SEL.alignOpen).click();
+  await page.waitForTimeout(400);
+  const opt = frame.locator(SEL.alignOption(v)).filter({ visible: true }).first();
+  if (!(await opt.count())) {
+    const cands = await frame.locator('button').filter({ visible: true }).evaluateAll((els) =>
+      els
+        .filter((e) => /align/i.test(`${e.className} ${e.getAttribute('data-name') ?? ''}`))
+        .map((e) => `${e.getAttribute('data-name')} | ${e.getAttribute('data-value')} | ${e.className}`),
+    );
+    console.log(`  [진단] 정렬 옵션(${v})을 못 찾음. 보이는 정렬 버튼:`, cands);
+    await page.keyboard.press('Escape');
+    return false;
+  }
+  await opt.click();
+  await page.waitForTimeout(300);
+  return true;
+}
+
+/** 가운데가 아닌 본문 텍스트 문단 수 (빈 문단 제외, 제목·인용구는 SEL.body 에 안 걸림) */
+async function countNotCentered(frame: Frame): Promise<number> {
+  return frame.locator(SEL.body).evaluateAll(
+    (els, cls) => els.filter((e) => (e.textContent ?? '').replace(/[\s\u200b\ufeff]/g, '') && !e.className.includes(cls)).length,
+    CENTER_CLASS,
+  );
+}
+
+/** 본문 전체 선택(Ctrl+A) → 정렬 열기 → 가운데. 제목까지 가운데가 되면 제목만 왼쪽으로 되돌림.
+ *  돌려주는 값 = 가운데가 안 된 문단 수(0 이면 성공). */
+async function centerBody(page: Page, frame: Frame): Promise<number> {
+  await frame.locator(SEL.body).first().click();
+  await page.keyboard.press('Control+A');
+  await page.waitForTimeout(300);
+  await setAlign(page, frame, 'center');
+
+  // Ctrl+A 가 문서 전체가 아니라 '현재 덩어리'만 잡는 경우 대비: 남은 덩어리마다 한 번씩만 더
+  if ((await countNotCentered(frame)) > 0) {
+    const comps = frame.locator('.se-component.se-text');
+    const n = await comps.count();
+    for (let i = 0; i < n; i++) {
+      const left = await comps.nth(i).locator(`.se-text-paragraph:not(.${CENTER_CLASS})`).count();
+      if (!left) continue;
+      await comps.nth(i).locator('.se-text-paragraph').first().click();
+      await page.keyboard.press('Control+A');
+      await page.waitForTimeout(200);
+      if (!(await setAlign(page, frame, 'center'))) break; // 옵션을 못 찾으면 반복해도 소용없음
+    }
+  }
+
+  // 제목은 왼쪽 유지
+  const titleCentered = await frame.locator('.se-documentTitle').first()
+    .evaluate((e) => !!e.querySelector('[class*="align-center"]') || e.className.includes('align-center'))
+    .catch(() => false);
+  if (titleCentered) {
+    await frame.locator(SEL.title).first().click();
+    if (await setAlign(page, frame, 'left')) console.log('  [OK] 제목은 왼쪽으로 되돌림');
+  }
+
+  const left = await countNotCentered(frame);
+  console.log(left ? `  [실패] 가운데 정렬 안 된 문단 ${left}개` : '  [OK] 본문 가운데 정렬');
+  return left;
+}
+
 // ─────────────────────────── 글 1편 작성 ───────────────────────────
 
-async function writeOne(browser: Browser, job: PostJob): Promise<PostResult> {
+async function writeOne(page: Page, job: PostJob): Promise<PostResult> {
   // (구 post.json) Unsplash 이미지는 그 글 폴더 안에 받아둔다
   for (const b of job.blocks) {
     if (b.type === 'image' && b.unsplashQuery) {
@@ -407,12 +513,9 @@ async function writeOne(browser: Browser, job: PostJob): Promise<PostResult> {
     }
   }
 
-  const context = await browser.newContext({ storageState: SESSION_PATH });
-  const page = await context.newPage();
   const problems: string[] = [];
   try {
-    await page.goto(`https://blog.naver.com/${BLOG_ID}?Redirect=Write&`, { waitUntil: 'domcontentloaded' });
-    const frame = await getEditorFrame(page);
+    const frame = await openEditor(page); // 임시저장 직후 같은 탭에서 바로 새 글쓰기
     console.log('[OK] 에디터 확보');
 
     // 0) 초기 안내 팝업 닫기 (저장 버튼 가림 → 임시저장 실패 원인)
@@ -473,6 +576,11 @@ async function writeOne(browser: Browser, job: PostJob): Promise<PostResult> {
       catch (e: any) { problems.push(`인용구 실패 "${b.text.slice(0, 15)}"`); console.log('  [실패] 인용구:', e?.message ?? e); }
     }
 
+    // 3-2) 본문 가운데 정렬 — 인용구 변환이 문단 구조를 바꾸므로 서식이 다 끝난 뒤
+    console.log('[가운데 정렬]');
+    const notCentered = await centerBody(page, frame);
+    if (notCentered) problems.push(`가운데 정렬 실패 ${notCentered}문단`);
+
     // 4) 임시저장(확인 + 재시도)
     const saved = await saveDraft(page, frame);
     fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -485,8 +593,6 @@ async function writeOne(browser: Browser, job: PostJob): Promise<PostResult> {
     fs.mkdirSync(SHOT_DIR, { recursive: true });
     await page.screenshot({ path: path.join(SHOT_DIR, `${job.name}-error.png`) }).catch(() => {});
     return { job, saved: false, note: `오류: ${e?.message ?? e}` };
-  } finally {
-    await context.close().catch(() => {});
   }
 }
 
@@ -551,12 +657,15 @@ function removeFolder(dir: string) {
       args: ['--disable-blink-features=AutomationControlled'],
     });
     try {
+      const context = await browser.newContext({ storageState: SESSION_PATH }); // 세션은 한 번만 로드
+      let page = await newWorkPage(context);
       for (const [i, job] of valid.entries()) {
         console.log(`\n===== [${i + 1}/${valid.length}] ${job.name} — ${job.title} =====`);
-        const r = await writeOne(browser, job);
+        if (page.isClosed()) page = await newWorkPage(context); // 앞 글에서 탭이 죽었으면 새로
+        const r = await writeOne(page, job);
         console.log(r.saved ? '[결과] 임시저장 성공' : `[결과] 실패 ${r.note ?? ''}`);
         results.push(r);
-        if (i < valid.length - 1) await new Promise((res) => setTimeout(res, 5000)); // 글 사이 간격
+        if (i < valid.length - 1) await new Promise((res) => setTimeout(res, 5000 + Math.random() * 5000)); // 글 사이 5~10초
       }
     } finally {
       await browser.close().catch(() => {});

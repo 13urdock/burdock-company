@@ -2,7 +2,7 @@ export type ConfirmResult = 'yes' | 'no' | 'timeout';
 
 // 에이전트가 실행될 때 전달되는 컨텍스트 정보
 export interface AgentContext {
-  userId: string;
+  userId: string; 
   send(text: string): Promise<void>; // 네트워크라 비동기, 리턴값이 없어서 void
   askYesNo(question: string): Promise<ConfirmResult>; // yes/no/timeout
 }

@@ -41,6 +41,7 @@ const llm: LlmProvider | null = createLlm();
 // ───────────── AI 보조 함수 (실패해도 대체 경로로 진행) ─────────────
 
 async function toSearchQuery(koreanHint: string, post: ParsedPost, purpose: string): Promise<string> {
+  koreanHint = koreanHint.replace(/\([^)]*\d+\s*[x×]\s*\d+[^)]*\)/g, '').trim();
   if (!llm) return koreanHint;
   try {
     const out = await llm.complete({
@@ -101,22 +102,7 @@ async function processPost(dir: string) {
   const manifest: ImageManifest = FORCE ? { slots: {} } : readManifest(dir);
   const exists = (f?: string) => !!f && fs.existsSync(path.join(dir, f));
 
-  // 1) 썸네일
-  if (!exists(manifest.thumbnail?.file)) {
-    try {
-      const photoFile = path.join(dir, '_thumb-photo.jpg');
-      const firstSearch = slots.find((s) => s.mode === 'search')?.keyword ?? '';
-      const q = await toSearchQuery(`${post.title} ${firstSearch}`.trim(), post, 'square blog thumbnail background; title text will be overlaid at bottom-left, so a calm, slightly dark lower area is ideal');
-      const photo = await fetchPhoto(q, `Thumbnail background for: ${post.title}`, photoFile, true);
-      await renderHtmlToPng(thumbnailHtml(photoFile, post.title), path.join(dir, 'thumbnail.png'));
-      manifest.thumbnail = { file: 'thumbnail.png', source: 'unsplash', credit: photo.credit };
-      console.log(`  [OK] 썸네일 (검색어 "${q}", ${photo.credit})`);
-    } catch (e: any) {
-      console.log('  [실패] 썸네일:', e?.message ?? e);
-    }
-  } else console.log('  [유지] 썸네일');
-
-  // 2) 본문 이미지
+  // 1) 본문 이미지
   for (const s of slots) {
     const key = String(s.slot);
     if (exists(manifest.slots[key]?.file)) { console.log(`  [유지] 이미지${s.slot}`); continue; }
@@ -154,6 +140,29 @@ async function processPost(dir: string) {
     }
     writeManifest(dir, manifest); // 하나씩 저장 → 중간에 죽어도 다음 실행에서 이어감
   }
+
+  // 2) 썸네일 — 본문 이미지 뒤에 만든다. AI 검색어 변환이 실패해 한글 그대로 검색되면 Unsplash 결과가 0건이라,
+  //    본문 이미지에서 이미 성공한 '영어' 검색어 → 일반 배경 순으로 재시도
+  if (!exists(manifest.thumbnail?.file)) {
+    const photoFile = path.join(dir, '_thumb-photo.jpg');
+    const firstSearch = slots.find((s) => s.mode === 'search')?.keyword ?? '';
+    const aiQ = await toSearchQuery(`${post.title} ${firstSearch}`.trim(), post, 'square blog thumbnail background; title text will be overlaid at bottom-left, so a calm, slightly dark lower area is ideal');
+    const isAscii = (q?: string) => !!q && /^[\x20-\x7E]+$/.test(q);
+    const used = Object.values(manifest.slots).map((x) => x.query).filter(isAscii) as string[];
+    const queries = [...new Set([aiQ, ...used, 'dark abstract background'])];
+    for (const q of queries) {
+      try {
+        const photo = await fetchPhoto(q, `Thumbnail background for: ${post.title}`, photoFile, true);
+        await renderHtmlToPng(thumbnailHtml(photoFile, post.title), path.join(dir, 'thumbnail.png'));
+        manifest.thumbnail = { file: 'thumbnail.png', source: 'unsplash', credit: photo.credit };
+        console.log(`  [OK] 썸네일 (검색어 "${q}", ${photo.credit})`);
+        break;
+      } catch (e: any) {
+        console.log(`  [재시도] 썸네일 검색어 "${q}" 실패:`, e?.message ?? e);
+      }
+    }
+    if (!manifest.thumbnail) console.log('  [실패] 썸네일: 모든 검색어 실패');
+  } else console.log('  [유지] 썸네일');
   writeManifest(dir, manifest);
 }
 

@@ -1,0 +1,24 @@
+# 학습 로그
+
+세션 방식: `docs/LEARNING_BOT.md` · 진행: Discord `#학습` 채널 study 봇 (`!공부` / `!공부끝`) · 대기열 항목별 볼 파일은 LEARNING_BOT.md §6
+· 세션 상세 기록은 Notion 학습 DB(`NOTION_DB_STUDY`). 여기엔 세션당 한 줄 + Notion 링크만
+
+## 학습 대기열
+
+- [ ] 1. `!회고` 전체 흐름 (L1 지도) — Gateway → Registry → Runner → ReflectionAgent
+- [ ] 2. `AgentResult`와 RunLog — 왜 `void`를 버렸나
+- [ ] 3. Channel 추상화 — interactive vs push, 크론에서 되묻기가 막히는 이유
+- [ ] 4. `previewConfirmSave` 플로우 헬퍼
+- [ ] 5. 5AM 하루 경계 (`core/time/day-boundary.ts`)
+- [ ] 6. LLM JSON 파싱과 재시도 (`infra/llm/json-parse.ts`)
+- [ ] 7. Notion 매핑 (`infra/notion/notion.map.ts`)
+- [ ] 8. Prisma 스키마 (`Entry.kind`, `AgentRun`, `AgentState`)
+
+## 세션 기록
+
+| 날짜 | 기능 | 도달한 층 (L1~L4) | 헷갈린 점 | 다음에 이어볼 것 |
+|---|---|---|---|---|
+
+## 오늘 배운 점 (콘텐츠 소재)
+
+<!-- 날짜 — 한두 문장 -->

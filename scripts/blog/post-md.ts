@@ -12,7 +12,8 @@
  *   #태그1 #태그2 ...
  *
  * 본문 표기:
- *   (b)문장(b)            → 볼드
+ *   (b)문장(b)            → 볼드 (상단 툴바 B)
+ *   **문장**              → 볼드 (마크다운 표기도 허용 — 에디터에 ** 글자로 들어가지 않게)
  *   (분홍)문장(분홍)       → 해당 색 파스텔 하이라이트 (COLOR_MAP 에 있는 이름만)
  *   (인용구N)문장         → 그 줄 전체를 N번 인용구 스타일로 (1~6)
  *   [이미지N - 메모]       → 이미지 자리. 다음 줄 '검색 키워드: ...' 가 이미지 지시
@@ -82,6 +83,11 @@ export function parseInline(text: string, base: Omit<Seg, 'text'> = {}): Seg[] {
   }, []);
 }
 
+/** 마크다운 **굵게** → (b)굵게(b). 네이버 에디터는 마크다운을 모르므로 B 버튼으로 적용해야 함 */
+export const mdBoldToTag = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '(b)$1(b)');
+/** 서식을 못 거는 곳(제목·인용구)에서는 ** 표시만 지움 */
+const stripMdBold = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1');
+
 export function parsePostMd(md: string): ParsedPost {
   const lines = md.replace(/\r\n?/g, '\n').split('\n');
   let section: 'none' | 'title' | 'body' | 'tags' = 'none';
@@ -94,7 +100,7 @@ export function parsePostMd(md: string): ParsedPost {
     if (/^제목\s*:/.test(t)) { section = 'title'; const v = t.replace(/^제목\s*:/, '').trim(); if (v) title = v; continue; }
     if (/^본문\s*:/.test(t)) { section = 'body'; continue; }
     if (/^(해시)?태그\s*:/.test(t)) { section = 'tags'; continue; }
-    if (section === 'title') { if (t && !title) title = t; continue; }
+    if (section === 'title') { if (t && !title) title = stripMdBold(t); continue; }
     if (section === 'tags') { tags.push(...(t.match(/#[^\s#]+/g) ?? [])); continue; }
     if (section === 'body') body.push(raw.replace(/\s+$/, ''));
   }
@@ -119,10 +125,10 @@ export function parsePostMd(md: string): ParsedPost {
     const q = line.trim().match(/^\(인용구\s*(\d)\)\s*(.+)$/);
     if (q) {
       const n = +q[1];
-      blocks.push({ type: 'quote', style: QUOTE_STYLES[n - 1] ?? 'default', text: q[2].trim() });
+      blocks.push({ type: 'quote', style: QUOTE_STYLES[n - 1] ?? 'default', text: stripMdBold(q[2].trim()) });
       continue;
     }
-    const segs = parseInline(line);
+    const segs = parseInline(mdBoldToTag(line));
     blocks.push({ type: 'line', segs, plain: segs.map((s) => s.text).join('') });
   }
 
