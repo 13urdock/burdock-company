@@ -1,16 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Client } from '@notionhq/client';
-import { DAILY, NOTION_DBS, NotionDbKey, NotionDbProps } from './notion.map';
+import { NOTION_DBS, NotionDbKey, NotionDbProps } from './notion.map';
 
 export type { DailyReflectionPage } from './notion.map';
-
-/** 날짜로 찾은 기존 일간 페이지 (같은 날 재실행 시 이어쓰기용) */
-export interface ExistingDailyPage {
-  id: string;
-  title: string;
-  categories: string[];
-  tags: string[];
-}
 
 /**
  * Notion I/O 만 담당. DB 별 property 매핑·블록 모양은 notion.map.ts 에 있다.
@@ -40,18 +32,6 @@ export class NotionService {
     return page.id;
   }
 
-  /** 기존 페이지 property 덮어쓰기 */
-  async updatePage<K extends NotionDbKey>(
-    dbKey: K,
-    pageId: string,
-    props: NotionDbProps[K],
-  ): Promise<void> {
-    await this.notion.pages.update({
-      page_id: pageId,
-      properties: NOTION_DBS[dbKey].build(props) as any,
-    });
-  }
-
   /** 페이지 본문 끝에 블록 추가 (100개씩 나눠서) */
   async appendBlocks(pageId: string, children: any[]): Promise<void> {
     for (let i = 0; i < children.length; i += 100) {
@@ -60,25 +40,6 @@ export class NotionService {
         children: children.slice(i, i + 100) as any,
       });
     }
-  }
-
-  /** 일간 DB 에서 날짜(YYYY-MM-DD)가 같은 페이지 1개. 없으면 null. */
-  async findDailyByDate(date: string): Promise<ExistingDailyPage | null> {
-    const dataSourceId = await this.dataSourceOf('daily');
-    const res: any = await this.notion.dataSources.query({
-      data_source_id: dataSourceId,
-      filter: { property: DAILY.date, date: { equals: date } } as any,
-      page_size: 1,
-    });
-    const page = res.results?.[0];
-    if (!page) return null;
-    const p = page.properties ?? {};
-    return {
-      id: page.id,
-      title: (p[DAILY.title]?.title ?? []).map((t: any) => t.plain_text).join(''),
-      categories: (p[DAILY.category]?.multi_select ?? []).map((o: any) => o.name),
-      tags: (p[DAILY.tags]?.multi_select ?? []).map((o: any) => o.name),
-    };
   }
 
   private async dataSourceOf(dbKey: NotionDbKey): Promise<string> {

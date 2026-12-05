@@ -9,7 +9,7 @@ import {
 import { previewConfirmSave } from '../../core/agent/flow/preview-confirm-save';
 import { EntriesService } from '../../shared/entries/entries.service';
 import { NotionService } from '../../infra/notion/notion.service';
-import { buildDailyBlocks } from '../../infra/notion/notion.map';
+import { buildItemBlocks } from '../../infra/notion/notion.map';
 import { ReflectionOrganizer } from './reflection.organizer';
 import {
   CATEGORIES,
@@ -107,16 +107,14 @@ export class ReflectionAgent implements Agent<
     }
 
     const { reflections, followUps } = organized;
-    const { savedPageIds, appended, error } = await this.saveDaily(
-      ctx,
-      organized,
-    );
+    const { savedPageIds, error } = await this.saveItems(ctx, organized);
     const artifacts = savedPageIds.map((ref) => ({ kind: 'notion-page', ref }));
     const data: ReflectionOutput = { reflections, followUps, savedPageIds };
 
     if (error) {
       await ctx.channel.send(
-        `Notion 저장 중 오류: ${error}\n(오늘 기록은 보존. 다시 !회고 해줘)`,
+        `Notion 저장 중 오류: ${error}\n` +
+          `(${savedPageIds.length}/${reflections.length}개 페이지는 이미 저장됨. 오늘 기록은 보존. 다시 !회고 전에 Notion 에서 중복 확인해줘)`,
       );
       return {
         ok: false,
@@ -131,12 +129,14 @@ export class ReflectionAgent implements Agent<
     //    (확인 대기 중 새로 들어온 메모는 다음 !회고 를 위해 남긴다)
     await this.entries.deleteByIds(entries.map((e) => e.id));
     await ctx.channel.send(
-      `${appended ? '오늘 페이지에 이어서 저장했어' : '저장 완료'}! 「${organized.title}」 (${reflections.length}개 항목)\n정리한 기록 ${entries.length}개를 비울게.`,
+      `저장 완료! ${savedPageIds.length}개 페이지\n` +
+        reflections.map((r) => `- ${r.title}`).join('\n') +
+        `\n정리한 기록 ${entries.length}개를 비울게.`,
     );
 
     return {
       ok: true,
-      summary: `회고 ${reflections.length}건 정리·${appended ? '이어쓰기' : '저장'} (${this.countByCategory(organized)})`,
+      summary: `회고 ${reflections.length}건 정리·저장 (${this.countByCategory(organized)})`,
       data,
       artifacts,
     };
@@ -152,13 +152,7 @@ export class ReflectionAgent implements Agent<
   > {
     await ctx.channel.send('정리 중... (Claude)');
     try {
-      const existing = await this.notion
-        .findDailyByDate(ctx.day.dateString)
-        .catch((e) => {
-          ctx.log(`기존 페이지 조회 실패(무시하고 새로 정리): ${e?.message ?? e}`);
-          return null;
-        });
-      const value = await this.organizer.organize(entries, existing?.title);
+      const value = await this.organizer.organize(entries);
       if (value.reflections.length === 0) {
         await ctx.channel.send('회고 글이 없어. 잠시 후 다시 !회고 해줘.');
         return {
@@ -181,73 +175,53 @@ export class ReflectionAgent implements Agent<
   }
 
   /**
-   * 하루 = 페이지 1개 (F-1).
-   * 그날 페이지가 없으면 제목·property·본문(템플릿 섹션)으로 새로 만들고,
-   * 있으면 제목·property 를 갱신하고 본문 끝에 이번 정리분을 섹션별로 이어 붙인다.
+   * 항목 1개 = Notion 페이지 1개 (2026-12-06 결정).
+   * 하나라도 실패하면 거기서 멈추고, 그때까지 만든 page id 와 오류를 돌려준다
+   * (호출부는 오류 시 원본 메모를 지우지 않는다).
    */
-  private async saveDaily(
+  private async saveItems(
     ctx: AgentContext<ReflectionInput>,
     organized: OrganizeResult,
-  ): Promise<{ savedPageIds: string[]; appended: boolean; error?: string }> {
+  ): Promise<{ savedPageIds: string[]; error?: string }> {
     const date = ctx.day.dateString;
-    const items = organized.reflections.map((r) => ({
-      category: r.category,
-      text: r.what,
-      tags: r.tags,
-      situation: r.situation,
-      action: r.action,
-    }));
-    const categories = organized.reflections.map((r) => r.category);
-    const tags = organized.reflections.flatMap((r) => r.tags);
-
-    try {
-      const existing = await this.notion.findDailyByDate(date);
-      if (!existing) {
+    const savedPageIds: string[] = [];
+    for (const r of organized.reflections) {
+      try {
         const id = await this.notion.createPage(
           'daily',
-          { title: organized.title, date, categories, tags },
-          buildDailyBlocks(items),
+          { title: r.title, date, category: r.category, tags: r.tags },
+          buildItemBlocks({
+            category: r.category,
+            text: r.what,
+            tags: r.tags,
+            situation: r.situation,
+            action: r.action,
+          }),
         );
-        return { savedPageIds: [id], appended: false };
+        savedPageIds.push(id);
+      } catch (e: any) {
+        return { savedPageIds, error: (e?.message ?? String(e)) as string };
       }
-
-      // property 먼저 갱신 → 본문 추가가 실패해도 다음 !회고 때 중복 본문이 생기지 않게
-      const time = ctx.now().toTimeString().slice(0, 5); // HH:mm (서버 로컬시간)
-      await this.notion.updatePage('daily', existing.id, {
-        title: organized.title,
-        date,
-        categories: [...existing.categories, ...categories],
-        tags: [...existing.tags, ...tags],
-      });
-      await this.notion.appendBlocks(
-        existing.id,
-        buildDailyBlocks(items, `추가 (${time})`),
-      );
-      return { savedPageIds: [existing.id], appended: true };
-    } catch (e: any) {
-      return {
-        savedPageIds: [],
-        appended: false,
-        error: (e?.message ?? String(e)) as string,
-      };
     }
+    return { savedPageIds };
   }
 
   private formatOrganized(
-    { title, reflections, followUps }: OrganizeResult,
+    { reflections, followUps }: OrganizeResult,
     canRedo: boolean,
   ): string {
     let text =
-      `--- 정리 결과 ---\n제목: ${title}\n` +
+      `--- 정리 결과 (항목 ${reflections.length}개 = 페이지 ${reflections.length}개) ---\n` +
       reflections
-        .map(
-          (r, i) =>
-            `${i + 1}. [${r.category}] ${r.what}  (태그: ${r.tags.join(', ') || '없음'})` +
-            (r.situation ? `
-  해결/상황: ${r.situation}` : '') +
-            (r.action ? `
-  액션: ${r.action}` : ''),
-        )
+        .map((r, i) => {
+          const lines = [
+            `${i + 1}. [${r.category}] ${r.title}`,
+            `   ${r.what}  (태그: ${r.tags.join(', ') || '없음'})`,
+          ];
+          if (r.situation) lines.push(`   해결/상황: ${r.situation}`);
+          if (r.action) lines.push(`   액션: ${r.action}`);
+          return lines.join('\n');
+        })
         .join('\n');
     if (followUps.length > 0) {
       text +=

@@ -3,12 +3,12 @@
  * ⚠️ scripts/notion-inspect.ts / notion-template-dump.ts 실행 결과와 다르면 여기만 고치면 됨.
  */
 
-/** 일간 회고 페이지 1개 = 하루 1개 (F-1) */
+/** 일간 회고 페이지 1개 = 회고 항목 1개 (2026-12-06 결정, 하루 1페이지 방식 대체) */
 export interface DailyReflectionPage {
-  title: string; // 그날 한눈에 보는 짧은 요약 (문장 아님)
+  title: string; // 항목 제목: 짧은 명사구 (문장 아님)
   date: string; // 'YYYY-MM-DD' (5AM 경계 기준)
-  categories: string[]; // 그날 항목들의 category 합집합
-  tags: string[]; // 그날 항목들의 태그 합집합
+  category: string; // keep / learned / problem
+  tags: string[];
 }
 
 /** dbKey → 그 DB 에 넣을 값의 타입. DB 추가 시 여기 + NOTION_DBS 에 한 줄씩. */
@@ -40,7 +40,7 @@ export const NOTION_DBS: { [K in NotionDbKey]: DbDef<NotionDbProps[K]> } = {
       [DAILY.date]: { date: { start: p.date } },
       [DAILY.tags]: { multi_select: uniq(p.tags).map((name) => ({ name })) },
       [DAILY.category]: {
-        multi_select: uniq(p.categories).map((name) => ({ name })),
+        multi_select: uniq([p.category]).map((name) => ({ name })),
       },
     }),
   },
@@ -69,41 +69,24 @@ export interface DailySectionItem {
 }
 
 /**
- * 항목들 → Notion children 블록. 항목 순서대로:
- *   heading_3(분류 라벨) → 내용 paragraph → [굵게 "해결 / 상황" + 내용] → [굵게 "액션" + 내용]
- * 항목 사이에는 divider (마지막 뒤엔 없음).
- * label 이 있으면 맨 위에 구분선 + 작은 제목(같은 날 추가분 표시).
+ * 항목 1개 → 그 페이지의 Notion children 블록:
+ *   heading_3(분류 라벨) → 내용 paragraph(+ #태그) → [굵게 "해결 / 상황" + 내용] → [굵게 "액션" + 내용]
  */
-export function buildDailyBlocks(
-  items: DailySectionItem[],
-  label?: string,
-): any[] {
-  const blocks: any[] = [];
-  if (label) {
-    blocks.push(divider());
-    blocks.push(heading('heading_3', label));
+export function buildItemBlocks(i: DailySectionItem): any[] {
+  const blocks: any[] = [
+    heading('heading_3', DAILY_TEMPLATE.labels[i.category] ?? i.category),
+  ];
+  const tagText = i.tags.length ? `  #${i.tags.join(' #')}` : '';
+  blocks.push(paragraph(i.text + tagText));
+  if (i.situation) {
+    blocks.push(paragraph(DAILY_TEMPLATE.situation, true));
+    blocks.push(paragraph(i.situation));
   }
-  items.forEach((i, idx) => {
-    if (idx > 0) blocks.push(divider());
-    blocks.push(
-      heading('heading_3', DAILY_TEMPLATE.labels[i.category] ?? i.category),
-    );
-    const tagText = i.tags.length ? `  #${i.tags.join(' #')}` : '';
-    blocks.push(paragraph(i.text + tagText));
-    if (i.situation) {
-      blocks.push(paragraph(DAILY_TEMPLATE.situation, true));
-      blocks.push(paragraph(i.situation));
-    }
-    if (i.action) {
-      blocks.push(paragraph(DAILY_TEMPLATE.action, true));
-      blocks.push(paragraph(i.action));
-    }
-  });
+  if (i.action) {
+    blocks.push(paragraph(DAILY_TEMPLATE.action, true));
+    blocks.push(paragraph(i.action));
+  }
   return blocks;
-}
-
-function divider() {
-  return { object: 'block', type: 'divider', divider: {} };
 }
 
 function paragraph(content: string, bold = false) {

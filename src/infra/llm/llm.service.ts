@@ -18,6 +18,11 @@ export class LlmService {
     user: string,
     maxTokens = 2000,
   ): Promise<string> {
+    return (await this.completeRaw(system, user, maxTokens)).text;
+  }
+
+  /** 텍스트 + 멈춘 이유. stopReason 이 'max_tokens' 면 응답이 중간에 잘린 것. */
+  private async completeRaw(system: string, user: string, maxTokens: number) {
     const msg = await this.client.messages.create({
       model: this.model,
       max_tokens: maxTokens,
@@ -25,9 +30,10 @@ export class LlmService {
       messages: [{ role: 'user', content: user }],
     });
     // text 블록만 이어붙여 반환
-    return msg.content
+    const text = msg.content
       .map((block) => (block.type === 'text' ? block.text : ''))
       .join('');
+    return { text, stopReason: msg.stop_reason };
   }
 
   /**
@@ -43,11 +49,25 @@ export class LlmService {
   ): Promise<T> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
-      const raw = await this.complete(system, user, maxTokens);
+      const { text: raw, stopReason } = await this.completeRaw(
+        system,
+        user,
+        maxTokens,
+      );
+      // 잘린 JSON 은 파싱해 봐야 실패한다 → 원인을 분명히 남긴다
+      if (stopReason === 'max_tokens') {
+        lastError = new Error(
+          `응답이 max_tokens(${maxTokens})에서 잘림 (${raw.length}자). maxTokens 를 늘려야 함`,
+        );
+        continue;
+      }
       try {
         return validate(parseJsonLoose(raw));
       } catch (e) {
-        lastError = e;
+        // 디버깅용: 응답 끝부분만 남긴다 (전체는 길어서)
+        lastError = new Error(
+          `${(e as Error)?.message ?? e} | 응답 끝: ...${raw.slice(-120)}`,
+        );
       }
     }
     throw new Error(

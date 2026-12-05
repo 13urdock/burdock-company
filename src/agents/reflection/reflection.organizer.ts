@@ -13,18 +13,15 @@ import {
 export class ReflectionOrganizer {
   constructor(private readonly llm: LlmService) {}
 
-  async organize(
-    entries: { content: string }[],
-    existingTitle?: string,
-  ): Promise<OrganizeResult> {
-    if (entries.length === 0)
-      return { title: existingTitle ?? '', reflections: [], followUps: [] };
+  async organize(entries: { content: string }[]): Promise<OrganizeResult> {
+    if (entries.length === 0) return { reflections: [], followUps: [] };
 
     return this.llm.completeJson(
       REFLECTION_SYSTEM,
-      buildReflectionUser(entries, existingTitle),
+      buildReflectionUser(entries),
       validateOrganizeResult,
       1,
+      8000, // 항목마다 해결/상황·액션까지 쓰므로 여유 있게 (한국어는 토큰을 많이 씀)
     );
   }
 }
@@ -33,7 +30,6 @@ export class ReflectionOrganizer {
 export function validateOrganizeResult(obj: unknown): OrganizeResult {
   if (!obj || typeof obj !== 'object') throw new Error('JSON 객체가 아님');
   const o = obj as {
-    title?: unknown;
     reflections?: unknown;
     followUps?: unknown;
   };
@@ -45,6 +41,11 @@ export function validateOrganizeResult(obj: unknown): OrganizeResult {
         r && typeof r.what === 'string' && CATEGORIES.includes(r.category),
     )
     .map((r: any) => ({
+      // 제목이 빠져도 저장이 막히지 않게 what 앞부분으로 대체
+      title:
+        typeof r.title === 'string' && r.title.trim()
+          ? r.title.trim().slice(0, 100)
+          : r.what.trim().slice(0, 30),
       what: r.what.trim(),
       category: r.category as Category,
       tags: Array.isArray(r.tags)
@@ -58,15 +59,5 @@ export function validateOrganizeResult(obj: unknown): OrganizeResult {
     ? o.followUps.map((q: any) => String(q).trim()).filter(Boolean)
     : [];
 
-  // title 이 빠져도 실패시키지 않고 항목에서 만든다 (저장 자체가 막히지 않게)
-  const title =
-    typeof o.title === 'string' && o.title.trim()
-      ? o.title.trim()
-      : reflections
-          .slice(0, 2)
-          .map((r) => r.what)
-          .join(' · ')
-          .slice(0, 40);
-
-  return { title, reflections, followUps };
+  return { reflections, followUps };
 }
