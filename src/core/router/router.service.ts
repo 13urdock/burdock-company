@@ -1,0 +1,182 @@
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Message, SendableChannels } from 'discord.js';
+import { AgentRegistry } from '../agent/agent.registry';
+import { AgentRunner } from '../agent/agent.runner';
+import { Agent, AgentContext, CommandInput } from '../agent/agent.types';
+import { Channel } from '../channel/channel.types';
+import { DiscordInteractiveChannel } from '../channel/discord-interactive.channel';
+import { DiscordTopicChannel } from '../channel/discord-topic.channel';
+import { getDay } from '../time/day-boundary';
+import { EntriesService } from '../../shared/entries/entries.service';
+import { AlertNotifier } from './alert-notifier';
+import { CapabilityGapService } from './capability-gap.service';
+import { IntentClassifier } from './intent-classifier';
+import { AGENT_TOPIC, ROUTES } from './route-table';
+import { Classification, TopicKey } from './router.types';
+import {
+  describeTopicChannels,
+  loadTopicChannelIds,
+} from './topic-channels';
+
+const TOPIC_LABEL: Record<TopicKey, string> = {
+  main: '메인',
+  reflection: '회고',
+  dev: '개발',
+  research: '리서치',
+  alert: '알림',
+};
+
+/**
+ * CORE-ROUTER. #메인 = 유일한 대화 입력창.
+ * 1) !명령어 → LLM 없이 바로 해당 봇 (결과는 봇의 주제 채널)
+ * 2) 그 외 → LLM 의도 분류 → ROUTES(command map) 대로 처리
+ * 결과는 주제 채널에 올리고, #메인 에는 한 줄 포인터 + 링크만 남긴다.
+ */
+@Injectable()
+export class RouterService implements OnModuleInit {
+  private readonly logger = new Logger('Router');
+  private readonly ids = loadTopicChannelIds();
+
+  constructor(
+    private readonly registry: AgentRegistry,
+    private readonly runner: AgentRunner,
+    private readonly classifier: IntentClassifier,
+    private readonly entries: EntriesService,
+    private readonly gap: CapabilityGapService,
+    private readonly alerts: AlertNotifier,
+  ) {}
+
+  onModuleInit() {
+    this.logger.log(
+      this.ids.main
+        ? `라우터 켜짐 — ${describeTopicChannels(this.ids)}`
+        : '라우터 꺼짐 (DISCORD_CHANNEL_MAIN 없음) — 기존 동작만 사용',
+    );
+  }
+
+  isMain(channelId: string): boolean {
+    return !!this.ids.main && channelId === this.ids.main;
+  }
+
+  async handle(message: Message): Promise<void> {
+    const text = message.content.trim();
+    if (!text) return;
+
+    // 1) 명령어는 결정적으로 처리 (LLM 비용·오분류 없음)
+    const matched = this.registry.matchCommand(text);
+    if (matched) {
+      const topic = AGENT_TOPIC[matched.agent.id] ?? 'main';
+      return this.runAgent(message, matched.agent, matched.args, topic, text,
+        `main-command:${matched.command}`);
+    }
+
+    // 2) LLM 분류. 실패하면 이번 메시지는 건너뛴다 (fallback)
+    let c: Classification;
+    try {
+      c = await this.classifier.classify(text);
+    } catch (e: any) {
+      const msg = e?.message ?? String(e);
+      await message
+        .reply('무슨 요청인지 분류를 못 했어. 잠시 후 다시 보내거나 !명령어로 보내줘.')
+        .catch(() => {});
+      await this.alerts.notify(message.client, `라우터 분류 실패: ${msg}`);
+      return;
+    }
+    this.logger.log(`분류: ${c.intent} supported=${c.supported} — ${c.summary}`);
+
+    const route = ROUTES[c.intent];
+    switch (route.kind) {
+      case 'chat':
+        await message.reply(c.reply || '음, 무엇을 원하는지 한 번만 더 말해줄래?');
+        return;
+      case 'memo':
+        await this.entries.create(text, 'reflection');
+        await message.reply('회고 메모로 저장했어.');
+        return;
+      case 'agent': {
+        const agent = this.registry.get(route.agentId);
+        if (agent && c.supported)
+          return this.runAgent(message, agent, '', route.topic, c.summary,
+            `router:${c.intent}`);
+        return this.handleGap(message, c, 'dev'); // 봇은 있지만 이 요청은 못 함
+      }
+      case 'gap':
+        return this.handleGap(message, c, route.topic);
+    }
+  }
+
+  // --- 처리 방식별 ---
+
+  private async runAgent(
+    message: Message,
+    agent: Agent<any, any>,
+    args: string,
+    topic: TopicKey,
+    summary: string,
+    triggerLabel: string,
+  ) {
+    const target = await this.resolveTopic(message, topic);
+    let channel: Channel;
+    if (target) {
+      const tc = new DiscordTopicChannel(target, message.author.id);
+      await tc.send(`📥 #메인 요청: ${summary}`);
+      await message.reply(
+        `${agent.name}은(는) <#${target.id}> 에서 진행할게 → ${tc.firstUrl ?? ''}`,
+      );
+      channel = tc;
+    } else {
+      channel = new DiscordInteractiveChannel(message); // 주제 채널 없으면 #메인 에서 그대로
+    }
+
+    const ctx: AgentContext<CommandInput> = {
+      userId: message.author.id,
+      input: { args },
+      channel,
+      day: getDay(new Date()),
+      now: () => new Date(),
+      log: (m) => this.logger.log(`[${agent.id}] ${m}`),
+    };
+    const result = await this.runner.run(agent, ctx, triggerLabel);
+    // 사용자가 안 누른 타임아웃은 알림 대상이 아님
+    if (!result.ok && result.error && result.error !== 'ASK_TIMEOUT') {
+      await this.alerts.notify(
+        message.client,
+        `${agent.name} 실패: ${result.summary} (${result.error})`,
+      );
+    }
+  }
+
+  private async handleGap(message: Message, c: Classification, topic: TopicKey) {
+    const target = await this.resolveTopic(message, topic);
+    if (!target) {
+      await message.reply(
+        `아직 이 요청을 처리할 코드가 없어: ${c.summary}\n(#${TOPIC_LABEL[topic]} 채널 설정이 없어서 여기 남겨둘게)`,
+      );
+      return;
+    }
+    const url = await this.gap.handle(
+      { userId: message.author.id, text: message.content, classification: c, sourceUrl: message.url },
+      target,
+    );
+    await message.reply(
+      `아직 처리할 코드가 없는 요청이라 <#${target.id}> 에 접수해뒀어 → ${url}`,
+    );
+  }
+
+  /** 주제 채널을 가져온다. 설정이 없거나 #메인 자신이거나 못 보내는 채널이면 null */
+  private async resolveTopic(
+    message: Message,
+    topic: TopicKey,
+  ): Promise<SendableChannels | null> {
+    const id = this.ids[topic];
+    if (!id || id === message.channelId) return null;
+    try {
+      const ch = await message.client.channels.fetch(id);
+      if (ch?.isSendable()) return ch;
+      this.logger.warn(`#${TOPIC_LABEL[topic]} 채널에 보낼 수 없음 (권한/종류 확인)`);
+    } catch (e: any) {
+      this.logger.warn(`#${TOPIC_LABEL[topic]} 채널 조회 실패: ${e?.message ?? e}`);
+    }
+    return null;
+  }
+}

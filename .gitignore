@@ -67,3 +67,11 @@ data/naver-session.json
 data/editor-*.txt
 data/editor-*.html
 data/*.png
+
+# local-only / backups
+aside-recovery-key-*.txt
+*.bak
+_backup_*/
+_to_delete/
+.claude/worktrees/
+discord-test.log
