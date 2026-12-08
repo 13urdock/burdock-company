@@ -78,3 +78,8 @@ discord-test.log
 
 # saved Naver editor pages (contain logged-in account state)
 data/*.html
+
+# personal blog posts, briefings and their images (kept local only)
+src/blog/
+data/blog-shots/
+data/image/
