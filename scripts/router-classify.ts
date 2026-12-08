@@ -45,13 +45,16 @@ async function main() {
       const c = await classifier.classify(text);
       const route = ROUTES[c.intent];
       const action =
-        route.kind === 'agent' && !c.supported ? 'gap(봇은 있지만 미지원)' : route.kind;
+        route.kind === 'agent' && !c.supported
+          ? 'gap(봇은 있지만 미지원)'
+          : route.kind;
       console.log(`\n▶ ${text}`);
       console.log(`  intent=${c.intent} supported=${c.supported} → ${action}`);
       console.log(`  summary: ${c.summary}`);
-      if (c.reply) console.log(`  reply: ${c.reply}`);
     } catch (e: any) {
-      console.log(`\n▶ ${text}\n  ✗ 분류 실패 (라우터는 이 메시지를 건너뜀): ${e?.message ?? e}`);
+      console.log(
+        `\n▶ ${text}\n  ✗ 분류 실패 (라우터는 이 메시지를 건너뜀): ${e?.message ?? e}`,
+      );
     }
   }
 }

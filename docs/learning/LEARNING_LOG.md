@@ -13,6 +13,7 @@
 - [ ] 6. LLM JSON 파싱과 재시도 (`infra/llm/json-parse.ts`)
 - [ ] 7. Notion 매핑 (`infra/notion/notion.map.ts`)
 - [ ] 8. Prisma 스키마 (`Entry.kind`, `AgentRun`, `AgentState`)
+- [ ] 9. 이어지는 대화 — LLM 은 stateless, messages 배열·컨텍스트 창·압축(compaction)·세션 경계 (`core/conversation/`, `agents/chat/`)
 
 ## 세션 기록
 

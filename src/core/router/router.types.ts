@@ -9,7 +9,13 @@ export const INTENTS = [
 export type Intent = (typeof INTENTS)[number];
 
 /** 결과가 올라가는 주제 채널. 실제 ID 는 .env (topic-channels.ts). */
-export const TOPICS = ['main', 'reflection', 'dev', 'research', 'alert'] as const;
+export const TOPICS = [
+  'main',
+  'reflection',
+  'dev',
+  'research',
+  'alert',
+] as const;
 export type TopicKey = (typeof TOPICS)[number];
 
 export interface Classification {
@@ -18,6 +24,4 @@ export interface Classification {
   supported: boolean;
   /** 요청 한 줄 요약 (포인터·명세 카드에 사용) */
   summary: string;
-  /** intent 가 chat 일 때만 채워지는 답변 */
-  reply: string;
 }

@@ -2,6 +2,12 @@ import { Injectable } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { JsonValidator, parseJsonLoose } from './json-parse';
 
+/** 여러 턴 대화용 메시지 한 칸 (Anthropic messages 배열 형식) */
+export interface LlmMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 /**
  * LLM 래퍼. 지금은 Claude 하나만.
  * 나중에 qwen/kimi 를 붙일 때, 이 서비스에 tier('cheap'|'smart') 분기를 추가해
@@ -13,12 +19,38 @@ export class LlmService {
   // 모델은 .env 의 CLAUDE_MODEL 로 바꿀 수 있음.
   private model = process.env.CLAUDE_MODEL ?? 'claude-sonnet-5';
 
+  /** 지금 호출에 쓰는 모델 id (프롬프트에 자기 모델을 알려줄 때 사용) */
+  get modelId(): string {
+    return this.model;
+  }
+
   async complete(
     system: string,
     user: string,
     maxTokens = 2000,
   ): Promise<string> {
     return (await this.completeRaw(system, user, maxTokens)).text;
+  }
+
+  /**
+   * 여러 턴 대화. complete() 는 user 메시지 1개만 보내지만,
+   * 이건 지금까지의 대화 전체(messages 배열)를 보낸다. 모델은 이 배열만 보고 맥락을 안다.
+   * messages 는 user 로 시작하고 user 로 끝나야 한다 (마지막이 이번 질문).
+   */
+  async chat(
+    system: string,
+    messages: LlmMessage[],
+    maxTokens = 1500,
+  ): Promise<string> {
+    const msg = await this.client.messages.create({
+      model: this.model,
+      max_tokens: maxTokens,
+      system,
+      messages,
+    });
+    return msg.content
+      .map((block) => (block.type === 'text' ? block.text : ''))
+      .join('');
   }
 
   /** 텍스트 + 멈춘 이유. stopReason 이 'max_tokens' 면 응답이 중간에 잘린 것. */

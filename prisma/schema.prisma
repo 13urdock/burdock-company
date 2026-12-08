@@ -51,3 +51,31 @@ model AgentState {
 
   @@unique([agentId, userId, key])
 }
+
+// #메인 대화 세션. 5AM 경계 또는 2시간 무응답이면 새 세션 (ConversationService)
+model Conversation {
+  id        Int                @id @default(autoincrement())
+  channelId String
+  startedAt DateTime           @default(now())
+  lastAt    DateTime           @default(now())
+  summary   String? // 이 세션에서 압축된 오래된 턴들의 요약
+  carried   String? // 직전 세션 요약 한 줄 (새 세션 시작 시 이어받음)
+  closedAt  DateTime?
+  turns     ConversationTurn[]
+
+  @@index([channelId, closedAt])
+}
+
+// 대화 한 턴. role = user | assistant
+model ConversationTurn {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  intent         String? // user 턴이면 라우터가 분류한 의도
+  summarized     Boolean      @default(false) // true = summary 에 흡수됨 (LLM 에 원문으로 안 보냄)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
