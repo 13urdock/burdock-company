@@ -146,3 +146,8 @@ None of the items below are implemented yet.
 ## Status
 
 Personal project, developed and run on localhost. Design notes in `docs/` are written in Korean.
+
+## License
+
+Not licensed yet. This repo is my working space and is still evolving.
+Reusable parts will be cleaned up and released as open source in separate repositories.
