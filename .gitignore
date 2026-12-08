@@ -75,3 +75,6 @@ _backup_*/
 _to_delete/
 .claude/worktrees/
 discord-test.log
+
+# saved Naver editor pages (contain logged-in account state)
+data/*.html
