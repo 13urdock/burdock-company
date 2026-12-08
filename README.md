@@ -1,98 +1,148 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# burdock-company
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+> Building my own world, one agent at a time.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+A personal multi-agent system that runs as a single NestJS app, with Discord as its interface.
+The long-term idea is a small "company" of bots (reflection, research, dev, learning, analysis),
+each owning one job and sharing the same harness.
 
-## Description
+Today one bot is in daily use: a **reflection agent** that collects notes during the day and turns
+them into structured daily-reflection pages in Notion. Everything else lives in the [Roadmap](#roadmap)
+and is marked as planned, not shipped.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+---
 
-## Project setup
+## What works today
 
-```bash
-$ npm install
+| Module | What it does | Where |
+|---|---|---|
+| **Entries** | Stores notes (`reflection` / `trading` / `study`) in SQLite. "Today" is a logical day that starts at **5 AM**, not midnight, so a note written at 2 AM belongs to the previous day. | `src/shared/entries`, `src/core/time/day-boundary.ts` |
+| **Discord `!회고` flow** | `!회고` gathers today's notes, asks an LLM to organize them into reflection items, shows a preview, and waits for **Yes / No** buttons before saving. | `src/agents/reflection`, `src/infra/discord` |
+| **Notion daily save** | Approved items are written to a Notion daily-reflection database (one page per item, with category, tags and date properties). | `src/infra/notion` |
+| **Agent harness** | Bots implement one `Agent` interface, declare their own triggers, and are dispatched by a registry and runner. Every run returns an `AgentResult` that is logged to `AgentRun`. | `src/core/agent`, `src/core/runlog` |
+| **Channel router** | Free-text messages in the main channel are classified by intent (reflection / memo / chat / code / research) and routed to a bot, saved as a memo, answered directly, or filed as a "capability gap" card when no bot can handle them yet. | `src/core/router` |
+
+### Blog drafting pipeline (standalone scripts)
+
+Separate from the Discord bots, `scripts/` holds a working pipeline for a personal economics blog on Naver:
+
+- Each post is a folder with a `post.md` (title, body with light inline markup, hashtags, image slots).
+- `blog images` builds a 1080×1080 thumbnail and body images, either from Unsplash or by rendering
+  an LLM-written HTML infographic to PNG with Playwright. LLM providers are tried in order with fallback.
+- `blog post` drives the Naver blog editor with Playwright, applies formatting, saves each post as a
+  **draft** (publishing stays manual), and reports the result to Discord.
+
+Entry point: `bin/blog.cmd` (`images` / `post` / `all` / `login`). Design notes and selector lessons:
+`docs/NAVER_BLOG_AUTOMATION.md`. The plan is to fold this into the agent harness as composable blocks
+(`docs/COMPOSITION_DESIGN.md`).
+
+### Design rules the harness enforces
+
+- `run()` returns an `AgentResult`, never `void`, so every run is observable.
+- Triggers are declared in the bot file; routing lives in the registry.
+- Prompts live in separate `*.prompt.ts` files.
+- LLM JSON output goes through one shared parser with retry (`src/infra/llm/json-parse.ts`).
+- A failure stays inside its bot. One bot throwing never takes down the Discord client.
+- New features are proven as standalone scripts in `scripts/` before they are wired into NestJS.
+
+---
+
+## Architecture
+
+```
+Discord topic channels (main, reflection, dev, research, alert)
+   │
+   ▼
+DiscordGateway ──► RouterService ── intent classifier (LLM)
+   │                    │
+   │                    ├─ agent ─► AgentRegistry ─► AgentRunner ─► ReflectionAgent
+   │                    ├─ memo  ─► EntriesService (SQLite)              │
+   │                    ├─ chat  ─► direct LLM reply                     ├─► LLM (Anthropic SDK)
+   │                    └─ gap   ─► CapabilityGapService (intake card)   └─► Notion (daily DB)
+   │
+   └─ commands (!회고) ─► AgentRegistry (same path as above)
+
+AgentRunner ─► RunLog (AgentRun table)      AgentState ─► per-bot state between turns
 ```
 
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+```
+src/
+  core/      agent (registry, runner, flows), channel, router, runlog, state, time
+  agents/    reflection/            ← one folder per bot
+  infra/     discord, llm, notion, prisma
+  shared/    entries/
+scripts/     standalone experiments and one-off tools
+docs/        design notes (Korean)
 ```
 
-## Run tests
+## Stack
 
-```bash
-# unit tests
-$ npm run test
+- **Runtime**: Node.js, TypeScript, NestJS 11
+- **Interface**: discord.js 14
+- **LLM**: Anthropic SDK (`@anthropic-ai/sdk`)
+- **Storage**: Prisma 7 + SQLite (better-sqlite3), Notion API (`@notionhq/client`)
+- **Scheduling**: `@nestjs/schedule`
+- **Browser automation**: Playwright (blog scripts)
 
-# e2e tests
-$ npm run test:e2e
+---
 
-# test coverage
-$ npm run test:cov
+## Setup
+
+Requirements: Node.js 20+, a Discord bot token, an Anthropic API key, and a Notion integration with
+access to a daily-reflection database.
+
+```powershell
+npm install
+Copy-Item .env.example .env      # then fill in the values
+npx prisma migrate dev           # creates the local SQLite database
+npm run start:dev
 ```
 
-## Deployment
+On startup the log lists the registered agents, for example:
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+```
+[AgentRegistry] 등록된 에이전트 1개
+[AgentRegistry]   - reflection (...): !회고
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Quick check without Discord
 
-## Resources
+The Entries module has a small REST API:
 
-Check out a few resources that may come in handy when working with NestJS:
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/entries `
+  -ContentType 'application/json' -Body '{"content":"first note"}'
+Invoke-RestMethod http://localhost:3000/entries/today
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+### Environment variables
 
-## Support
+See `.env.example`. The main ones are `DISCORD_BOT_TOKEN`, the `DISCORD_CHANNEL_*` IDs for each topic
+channel, `ANTHROPIC_API_KEY`, `NOTION_REFLECTION_TOKEN`, `NOTION_DB_DAILY` and `DATABASE_URL`.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+---
 
-## Stay in touch
+## Roadmap
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+None of the items below are implemented yet.
 
-## License
+- **Capability gap → coding pipeline.** Today an unhandled request becomes an intake card. Next:
+  the LLM writes a spec card, I approve it with a button, and a headless Claude Code run implements
+  it on a branch.
+- **Weekly and monthly reflections** built from the daily pages.
+- **RAG search agent** over past notes, with local embeddings (`@xenova/transformers`) and a
+  file-based vector index (`vectra`).
+- **Event architecture** with BullMQ + Redis, so bots can react to each other instead of only to
+  commands.
+- **Crypto market analysis** with CCXT and `technicalindicators`. Analysis and education only:
+  this project will never contain order-execution or trading code.
+- **Learning bot** in a dedicated study channel that walks through how each feature was built and logs
+  sessions to Notion.
+- **Next.js frontend** as a live demo and dashboard, then cloud deployment.
+- **Smart farm IoT**: ESP32 sensor nodes over LoRa, reporting through MQTT into the same system.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+---
+
+## Status
+
+Personal project, developed and run on localhost. Design notes in `docs/` are written in Korean.
