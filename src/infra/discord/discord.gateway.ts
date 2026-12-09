@@ -4,7 +4,7 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
-import { Client, GatewayIntentBits, Message } from 'discord.js';
+import { Client, GatewayIntentBits, Message, MessageType } from 'discord.js';
 import { EntriesService } from '../../shared/entries/entries.service';
 import { AgentRegistry } from '../../core/agent/agent.registry';
 import { AgentRunner } from '../../core/agent/agent.runner';
@@ -45,7 +45,7 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
     });
 
     this.client.on('messageCreate', (message: Message) => {
-      if (message.author.bot) return;
+      if (!isUserText(message)) return;
       this.handleMessage(message).catch((e) =>
         this.logger.error(`메시지 처리 실패: ${e?.message ?? e}`),
       );
@@ -75,6 +75,12 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    // 다른 봇(회고 수정 등)이 이 채널에서 텍스트 대답을 기다리는 중이면, 그 봇이 직접 받는다.
+    // 여기서 메모로 저장하거나 라우터로 보내면 대답이 두 번 처리된다.
+    const waiting = this.conversations.get(message.author.id, message.channelId);
+    if (waiting && waiting !== 'reflection' && !this.registry.matchCommand(message.content))
+      return;
+
     if (this.router.isMain(message.channelId))
       return this.router.handle(message);
 
@@ -94,12 +100,21 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
   }
 
   private async saveEntry(message: Message) {
+    // 텍스트 없는 글(이미지만 등)은 조용히 무시. 답장으로 안내하면 시끄럽고, 답장이 안 되는 글도 있다
     const content = message.content.trim();
-    if (content.length === 0) {
-      await message.reply('Please enter some content to save.');
-      return;
-    }
+    if (content.length === 0) return;
     await this.entriesService.create(content, 'reflection');
     await message.reply('Entry saved successfully!');
   }
+}
+
+/**
+ * 봇이 처리할 "사람이 쓴 글"인가.
+ * Discord 는 고정(핀), 스레드 생성, 멤버 입장 같은 일도 messageCreate 로 보낸다 (시스템 메시지).
+ * 시스템 메시지는 내용이 비어 있고 답장(reply)도 할 수 없어서, 처리하면
+ * REPLIES_CANNOT_REPLY_TO_SYSTEM_MESSAGE 로 실패한다. 그래서 입구에서 거른다.
+ */
+export function isUserText(message: Message): boolean {
+  if (message.author.bot || message.system) return false;
+  return message.type === MessageType.Default || message.type === MessageType.Reply;
 }

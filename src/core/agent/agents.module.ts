@@ -33,7 +33,9 @@ export class AgentsModule implements OnModuleInit {
       const triggers = a.triggers
         .map((t) =>
           t.kind === 'command'
-            ? t.name
+            ? t.sub
+              ? `${t.name} @${t.sub}`
+              : t.name
             : t.kind === 'schedule'
               ? `cron(${t.cron})`
               : t.kind,

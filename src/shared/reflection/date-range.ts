@@ -178,12 +178,13 @@ export function parseDateRange(text: string, today: string): DateRange | null {
 /** 기간 말고는 아무 조건도 없는 요청인지 ("회고 보여줘", "") → 기본 기간으로 */
 export function hasNoDateHint(text: string): boolean {
   const rest = text
-    .replace(/!회고조회/g, '')
+    .replace(/!회고|@\S+/g, '')
+    .replace(/\d+\s*번/g, '') // 항목 번호 ("2번") — pick-page 가 따로 읽는다
     // 분류 필터 말 먼저 (parseCategoryFilter 가 따로 읽는다)
     .replace(/배운|문제|잘한|learned|problem|keep/gi, '')
     // 조회 요청에 흔히 붙는 말
     .replace(
-      /회고|조회|저장된|저장한|기록|보여\s*줘|보여|알려\s*줘|불러\s*와|찾아\s*줘|줘|좀|내|나의|뭐|했지|했더라|있어|목록|전부|만|것|거|들|였던|이었던|인|다|[?!.~,\s]/g,
+      /회고|조회|저장된|저장한|기록|보여\s*줘|보여|알려\s*줘|불러\s*와|찾아\s*줘|줘|좀|내|나의|뭐|했지|했더라|있어|목록|전부|만|것|거|들|였던|이었던|인|다|지워\s*줘|지워|삭제|수정|고쳐\s*줘|고쳐|바꿔\s*줘|바꿔|[?!.~,\s]/g,
       '',
     );
   return rest.length === 0;

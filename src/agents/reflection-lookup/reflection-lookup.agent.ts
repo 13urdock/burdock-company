@@ -18,7 +18,7 @@ import {
   isValidDate,
   parseCategoryFilter,
   parseDateRange,
-} from './date-range';
+} from '../../shared/reflection/date-range';
 import { buildRangeSystemPrompt } from './reflection-lookup.prompt';
 import { DETAIL_LIMIT, USAGE, formatLookup } from './reflection-lookup.format';
 
@@ -52,7 +52,7 @@ export class ReflectionLookupAgent implements Agent<CommandInput, LookupOutput> 
   readonly id = 'reflection-lookup';
   readonly name = '회고 조회';
   readonly triggers: Trigger[] = [
-    { kind: 'command', name: '!회고조회', argHint: '[어제|지난주|12/1~12/7]' },
+    { kind: 'command', name: '!회고', sub: '조회', argHint: '[어제|지난주|12/1~12/7]' },
   ];
   readonly route = REFLECTION_LOOKUP_ROUTE;
 

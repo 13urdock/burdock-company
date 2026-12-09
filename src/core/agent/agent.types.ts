@@ -5,10 +5,14 @@ export type { Channel, AskSpec, AskResult } from '../channel/channel.types';
 
 /** 봇을 깨우는 방법. 봇이 자기 파일에서 선언하고, Registry가 라우팅한다. */
 export type Trigger =
-  | { kind: 'command'; name: string; argHint?: string }
+  /** sub 가 있으면 하위 명령: '!회고 @조회 지난주' = name '!회고' + sub '조회' + args '지난주' */
+  | { kind: 'command'; name: string; sub?: string; argHint?: string }
   | { kind: 'schedule'; cron: string; label?: string }
   | { kind: 'event'; topic: string }
   | { kind: 'http'; method: 'GET' | 'POST'; path: string };
+
+/** 하위 명령 앞에 붙는 기호. '!회고 @조회' */
+export const SUB_PREFIX = '@';
 
 export type ScheduleTrigger = Extract<Trigger, { kind: 'schedule' }>;
 

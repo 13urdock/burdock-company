@@ -17,6 +17,8 @@ import { AgentRegistry } from '../src/core/agent/agent.registry';
 import { Agent } from '../src/core/agent/agent.types';
 import { REFLECTION_ROUTE } from '../src/agents/reflection/reflection.agent';
 import { REFLECTION_LOOKUP_ROUTE } from '../src/agents/reflection-lookup/reflection-lookup.agent';
+import { REFLECTION_EDIT_ROUTE } from '../src/agents/reflection-edit/reflection-edit.agent';
+import { REFLECTION_DELETE_ROUTE } from '../src/agents/reflection-delete/reflection-delete.agent';
 
 dotenv.config();
 
@@ -34,6 +36,8 @@ const fake = (id: string, route: Agent['route']): Agent => ({
 const registry = new AgentRegistry([
   fake('reflection', REFLECTION_ROUTE),
   fake('reflection-lookup', REFLECTION_LOOKUP_ROUTE),
+  fake('reflection-edit', REFLECTION_EDIT_ROUTE),
+  fake('reflection-delete', REFLECTION_DELETE_ROUTE),
 ]);
 const ROUTES = buildRoutes(registry.all());
 
@@ -44,6 +48,8 @@ const SAMPLES = [
   'Discord 봇에 주간 회고 기능 만들어줘',
   '지난주 회고 보여줘',
   '12월 1일에 뭐 배웠다고 했지?',
+  '어제 회고 2번 지워줘',
+  '어제 회고 제목 좀 고치고 싶어',
   'ESP32 토양 습도 센서 종류 좀 조사해줘',
   '안녕! 오늘 날씨 어때?',
   'BullMQ 랑 Redis 가 뭔지 알려줘',

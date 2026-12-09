@@ -11,7 +11,7 @@
 import 'dotenv/config';
 import { getDay } from '../src/core/time/day-boundary';
 import type { Channel } from '../src/core/channel/channel.types';
-import { parseDateRange, hasNoDateHint, checkRange, parseCategoryFilter } from '../src/agents/reflection-lookup/date-range';
+import { parseDateRange, hasNoDateHint, checkRange, parseCategoryFilter } from '../src/shared/reflection/date-range';
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { EntriesService } from '../src/shared/entries/entries.service';
 import { LlmService } from '../src/infra/llm/llm.service';

@@ -162,3 +162,37 @@ export function blocksToLines(blocks: any[]): string[] {
   }
   return lines;
 }
+
+/** 회고 항목 본문 (buildItemBlocks 의 입력 중 본문 부분) */
+export interface DailyItemBody {
+  text: string;
+  situation: string;
+  action: string;
+}
+
+/**
+ * 페이지 본문 블록 → { 내용, 해결/상황, 액션 }. buildItemBlocks 의 정확한 역함수.
+ * 굵은 "해결 / 상황"·"액션" 줄을 구역 표시로 보고, 그 아래 줄들을 해당 칸에 모은다.
+ * 내용 줄 끝의 "  #태그 #태그" 는 태그 property 에 이미 있으므로 뗀다.
+ * Annie 가 Notion 에서 직접 블록을 더 썼으면 그 줄들도 현재 구역에 붙는다 (버리지 않음).
+ */
+export function parseItemBlocks(blocks: any[]): DailyItemBody {
+  const labels = new Set(Object.values(DAILY_TEMPLATE.labels));
+  const out: Record<keyof DailyItemBody, string[]> = { text: [], situation: [], action: [] };
+  let zone: keyof DailyItemBody = 'text';
+  for (const b of blocks) {
+    const rt = b?.[b?.type]?.rich_text;
+    if (!Array.isArray(rt)) continue;
+    const line = rt.map((t: any) => t?.plain_text ?? '').join('').trim();
+    if (!line) continue;
+    if (b.type.startsWith('heading_') && labels.has(line)) continue;
+    if (line === DAILY_TEMPLATE.situation) { zone = 'situation'; continue; }
+    if (line === DAILY_TEMPLATE.action) { zone = 'action'; continue; }
+    out[zone].push(line);
+  }
+  const text = out.text.join('\n').replace(/\s+#\S+(?:\s+#\S+)*\s*$/, '');
+  return { text, situation: out.situation.join('\n'), action: out.action.join('\n') };
+}
+
+/** Notion 분류 값 목록 (keep / learned / problem) */
+export const DAILY_CATEGORIES = Object.keys(DAILY_TEMPLATE.labels);

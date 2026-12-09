@@ -1,5 +1,5 @@
 import { DAILY_TEMPLATE, DailyPageSummary } from '../../infra/notion/notion.map';
-import { DateRange, shortLabel } from './date-range';
+import { DateRange, shortLabel } from '../../shared/reflection/date-range';
 
 /** 본문까지 보여줄 최대 항목 수. 넘으면 제목만 (Notion 호출 수·메시지 길이 보호) */
 export const DETAIL_LIMIT = 8;
@@ -62,6 +62,6 @@ export function formatLookup(v: LookupView): string {
 
 export const USAGE = [
   '기간을 알아듣지 못했어. 이렇게 써줘:',
-  '`!회고조회` (최근 7일) · `!회고조회 어제` · `!회고조회 지난주` · `!회고조회 11월`',
-  '`!회고조회 12/1` · `!회고조회 12/1~12/7` · `!회고조회 지난주 배운 것`',
+  '`!회고 @조회` (최근 7일) · `!회고 @조회 어제` · `!회고 @조회 지난주` · `!회고 @조회 11월`',
+  '`!회고 @조회 12/1` · `!회고 @조회 12/1~12/7` · `!회고 @조회 지난주 배운 것`',
 ].join('\n');

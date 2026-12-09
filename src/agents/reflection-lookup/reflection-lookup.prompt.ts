@@ -1,4 +1,4 @@
-import { weekdayKo } from './date-range';
+import { weekdayKo } from '../../shared/reflection/date-range';
 
 /**
  * 규칙 파서(date-range.ts)가 못 알아들은 기간 표현만 LLM 에게 묻는다.
