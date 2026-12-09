@@ -12,15 +12,38 @@ import * as dotenv from 'dotenv';
 import { LlmService } from '../src/infra/llm/llm.service';
 import { IntentClassifier } from '../src/core/router/intent-classifier';
 import { buildRouterSystemPrompt } from '../src/core/router/router.prompt';
-import { ROUTES } from '../src/core/router/route-table';
+import { buildRoutes } from '../src/core/router/route-table';
+import { AgentRegistry } from '../src/core/agent/agent.registry';
+import { Agent } from '../src/core/agent/agent.types';
+import { REFLECTION_ROUTE } from '../src/agents/reflection/reflection.agent';
+import { REFLECTION_LOOKUP_ROUTE } from '../src/agents/reflection-lookup/reflection-lookup.agent';
 
 dotenv.config();
+
+/**
+ * 실제 봇 대신 route 선언만 가진 가짜 봇 (분류만 보려는 것이라 실행은 안 함).
+ * 새 스킬을 만들면 그 스킬의 *_ROUTE 를 여기 추가해서 분류를 먼저 확인한다.
+ */
+const fake = (id: string, route: Agent['route']): Agent => ({
+  id,
+  name: id,
+  triggers: [],
+  route,
+  run: async () => ({ ok: true, summary: '' }),
+});
+const registry = new AgentRegistry([
+  fake('reflection', REFLECTION_ROUTE),
+  fake('reflection-lookup', REFLECTION_LOOKUP_ROUTE),
+]);
+const ROUTES = buildRoutes(registry.all());
 
 const SAMPLES = [
   '오늘 회고 정리해줘',
   '오늘 팀 회의에서 발표 잘 끝냈다. 준비한 만큼 나왔음',
   '어제 회고 다시 정리해줄 수 있어?',
   'Discord 봇에 주간 회고 기능 만들어줘',
+  '지난주 회고 보여줘',
+  '12월 1일에 뭐 배웠다고 했지?',
   'ESP32 토양 습도 센서 종류 좀 조사해줘',
   '안녕! 오늘 날씨 어때?',
   'BullMQ 랑 Redis 가 뭔지 알려줘',
@@ -30,14 +53,14 @@ const SAMPLES = [
 async function main() {
   const args = process.argv.slice(2);
   if (args[0] === '--prompt') {
-    console.log(buildRouterSystemPrompt());
+    console.log(buildRouterSystemPrompt(ROUTES));
     return;
   }
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error('ANTHROPIC_API_KEY 가 .env 에 없음');
     process.exit(1);
   }
-  const classifier = new IntentClassifier(new LlmService());
+  const classifier = new IntentClassifier(new LlmService(), registry);
   const inputs = args.length ? [args.join(' ')] : SAMPLES;
 
   for (const text of inputs) {

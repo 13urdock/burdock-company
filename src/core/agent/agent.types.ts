@@ -15,6 +15,20 @@ export type ScheduleTrigger = Extract<Trigger, { kind: 'schedule' }>;
 /** 봇이 실행 환경에 요구하는 능력. Runner가 실행 전에 검증한다. */
 export type Capability = 'interactive' | 'longRunning' | 'llm';
 
+/**
+ * 스킬 선언 — 이 봇을 #메인 자연어 요청으로도 부를 수 있게 한다.
+ * 라우터는 등록된 봇들의 route 를 모아 의도 목록·분류 프롬프트를 만든다 (= 스킬 레지스트리).
+ * 그래서 봇을 추가해도 라우터 파일은 고치지 않는다.
+ */
+export interface AgentRoute {
+  /** 분류기가 고를 의도 이름. 영어 kebab-case ('reflection-lookup'). 봇끼리 겹치면 부팅 실패 */
+  intent: string;
+  /** 결과를 올릴 주제 채널 키 (router.types 의 TopicKey: reflection | dev | research ...) */
+  topic: string;
+  /** 이 봇이 할 수 있는 일 / 못 하는 일. 분류 프롬프트와 대화 봇의 "할 수 있는 일" 목록에 그대로 들어간다 */
+  capability: string;
+}
+
 /** 봇 실행 결과. void 대신 이것을 반환한다. */
 export interface AgentResult<T = unknown> {
   ok: boolean;
@@ -43,10 +57,14 @@ export interface Agent<I = unknown, O = unknown> {
   readonly name: string; // 사람이 읽는 이름
   readonly triggers: Trigger[];
   readonly needs?: Capability[];
+  /** 있으면 #메인 자연어 요청으로도 실행된다. 없으면 명령어·스케줄로만 */
+  readonly route?: AgentRoute;
   run(ctx: AgentContext<I>): Promise<AgentResult<O>>;
 }
 
 /** command 트리거로 실행될 때의 입력 */
 export interface CommandInput {
   args: string;
+  /** #메인 자연어로 불렸을 때의 원문 ("지난주 회고 보여줘"). 명령어로 불렸으면 없음 */
+  text?: string;
 }

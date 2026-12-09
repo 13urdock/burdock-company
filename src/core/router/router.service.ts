@@ -17,12 +17,18 @@ import {
 } from '../conversation/conversation.policy';
 import { ChatInput } from '../../agents/chat/chat.agent';
 import { IntentClassifier } from './intent-classifier';
-import { AGENT_TOPIC, ROUTES } from './route-table';
-import { Classification, INTENTS, TopicKey } from './router.types';
+import { agentTopic, describeCapabilities } from './route-table';
+import { Classification, TopicKey } from './router.types';
 import { describeTopicChannels, loadTopicChannelIds } from './topic-channels';
 
 /** 대화 기억을 비우는 명령 (라우터가 직접 처리) */
 export const RESET_COMMAND = '!새대화';
+
+/**
+ * 사용자 쪽 사정으로 끝난 실패 — #알림 으로 보내지 않는다 (스팸 필터, 하네스 규약 10).
+ * ASK_TIMEOUT: 버튼을 안 누름 / BAD_INPUT: 요청을 해석 못 함 (봇이 이미 사용법을 답함)
+ */
+const USER_SIDE_ERRORS = new Set(['ASK_TIMEOUT', 'BAD_INPUT']);
 
 /** 이번 메시지 처리 동안 들고 다니는 대화 기억 핸들 */
 interface Memory {
@@ -43,7 +49,7 @@ const TOPIC_LABEL: Record<TopicKey, string> = {
 /**
  * CORE-ROUTER. #메인 = 유일한 대화 입력창.
  * 1) !명령어 → LLM 없이 바로 해당 봇 (결과는 봇의 주제 채널)
- * 2) 그 외 → LLM 의도 분류 → ROUTES(command map) 대로 처리
+ * 2) 그 외 → LLM 의도 분류 → 의도 테이블(등록된 스킬 route + 고정 동작) 대로 처리
  * 결과는 주제 채널에 올리고, #메인 에는 한 줄 포인터 + 링크만 남긴다.
  */
 @Injectable()
@@ -101,7 +107,7 @@ export class RouterService implements OnModuleInit {
     const matched = this.registry.matchCommand(text);
     if (matched) {
       await this.tagIntent(mem, `command:${matched.command}`);
-      const topic = AGENT_TOPIC[matched.agent.id] ?? 'main';
+      const topic = agentTopic(this.classifier.routes, matched.agent.id);
       return this.runAgent(
         message,
         matched.agent,
@@ -132,7 +138,7 @@ export class RouterService implements OnModuleInit {
     );
     await this.tagIntent(mem, c.intent);
 
-    const route = ROUTES[c.intent];
+    const route = this.classifier.routes[c.intent];
     switch (route.kind) {
       case 'chat':
         return this.runChat(message, text, mem);
@@ -151,6 +157,7 @@ export class RouterService implements OnModuleInit {
             c.summary,
             `router:${c.intent}`,
             mem,
+            text, // 스킬이 원문에서 직접 조건(날짜 등)을 읽을 수 있게
           );
         return this.handleGap(message, c, 'dev', mem); // 봇은 있지만 이 요청은 못 함
       }
@@ -205,9 +212,7 @@ export class RouterService implements OnModuleInit {
       await message.reply('대화 봇이 등록돼 있지 않아 (AgentsModule 확인).');
       return;
     }
-    const capabilities = INTENTS.filter((i) => i !== 'chat')
-      .map((i) => `- ${ROUTES[i].capability}`)
-      .join('\n');
+    const capabilities = describeCapabilities(this.classifier.routes);
     const ctx: AgentContext<ChatInput> = {
       userId: message.author.id,
       input: {
@@ -234,6 +239,7 @@ export class RouterService implements OnModuleInit {
     summary: string,
     triggerLabel: string,
     mem: Memory | null,
+    text?: string,
   ) {
     const target = await this.resolveTopic(message, topic);
     let channel: Channel;
@@ -252,15 +258,15 @@ export class RouterService implements OnModuleInit {
 
     const ctx: AgentContext<CommandInput> = {
       userId: message.author.id,
-      input: { args },
+      input: { args, text },
       channel,
       day: getDay(new Date()),
       now: () => new Date(),
       log: (m) => this.logger.log(`[${agent.id}] ${m}`),
     };
     const result = await this.runner.run(agent, ctx, triggerLabel);
-    // 사용자가 안 누른 타임아웃은 알림 대상이 아님
-    if (!result.ok && result.error && result.error !== 'ASK_TIMEOUT') {
+    // 사용자 쪽 사정(타임아웃·해석 불가)은 알림 대상이 아님
+    if (!result.ok && result.error && !USER_SIDE_ERRORS.has(result.error)) {
       await this.alerts.notify(
         message.client,
         `${agent.name} 실패: ${result.summary} (${result.error})`,

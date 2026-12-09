@@ -4,11 +4,17 @@ import { Agent, ScheduleTrigger } from './agent.types';
 export class AgentRegistry {
   private byId = new Map<string, Agent<any, any>>();
   private byCommand = new Map<string, Agent<any, any>>();
+  private byIntent = new Map<string, Agent<any, any>>();
 
   constructor(private readonly agents: Agent<any, any>[]) {
     for (const a of agents) {
       if (this.byId.has(a.id)) throw new Error(`중복 agent id: ${a.id}`);
       this.byId.set(a.id, a);
+      if (a.route) {
+        if (this.byIntent.has(a.route.intent))
+          throw new Error(`중복 intent: ${a.route.intent}`);
+        this.byIntent.set(a.route.intent, a);
+      }
       for (const t of a.triggers) {
         if (t.kind === 'command') {
           if (this.byCommand.has(t.name))
@@ -25,6 +31,11 @@ export class AgentRegistry {
 
   get(id: string) {
     return this.byId.get(id);
+  }
+
+  /** route(스킬 선언)가 있는 봇의 의도 → 봇 */
+  byIntentName(intent: string) {
+    return this.byIntent.get(intent);
   }
 
   /** '!가격 BTC 4h' → { agent, command: '!가격', args: 'BTC 4h' } */

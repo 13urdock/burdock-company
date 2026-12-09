@@ -3,6 +3,7 @@ import {
   Agent,
   AgentContext,
   AgentResult,
+  AgentRoute,
   Capability,
   Trigger,
 } from '../../core/agent/agent.types';
@@ -21,6 +22,14 @@ import {
 } from './reflection.types';
 
 type Result = AgentResult<ReflectionOutput>;
+
+/** 스킬 선언: #메인 에서 "오늘 회고 정리해줘" 로도 부를 수 있게 (라우터가 읽는다) */
+export const REFLECTION_ROUTE: AgentRoute = {
+  intent: 'reflection',
+  topic: 'reflection',
+  capability:
+    '오늘(오전 5시 기준 하루) 쌓인 메모를 정리해 Notion 일간 회고에 저장. 오늘 것만 가능. 지난 날짜 회고 정리, 주간/월간 회고, 수정·삭제는 불가.',
+};
 
 /** 회고 확인 버튼 대기 시간 (F-2). 다른 봇은 채널 기본값 60초 그대로. */
 const REFLECTION_TIMEOUT_MS = 600_000;
@@ -54,6 +63,7 @@ export class ReflectionAgent implements Agent<
   readonly name = '회고';
   readonly triggers: Trigger[] = [{ kind: 'command', name: '!회고' }];
   readonly needs: Capability[] = ['interactive', 'llm'];
+  readonly route = REFLECTION_ROUTE;
 
   constructor(
     private readonly entries: EntriesService,

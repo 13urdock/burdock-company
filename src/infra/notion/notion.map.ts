@@ -115,3 +115,50 @@ function text(content: string, bold = false) {
 function uniq(xs: string[]) {
   return [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 }
+
+// --- 읽기 (회고 조회 스킬) ---
+
+/** 일간 회고 페이지 1개를 읽은 결과 */
+export interface DailyPageSummary {
+  id: string;
+  url: string;
+  title: string;
+  date: string; // 'YYYY-MM-DD' ('' 이면 날짜 비어 있음)
+  categories: string[];
+  tags: string[];
+}
+
+/** Notion 페이지 객체 → DailyPageSummary. property 이름은 위 DAILY 상수 기준 */
+export function parseDailyPage(page: any): DailyPageSummary {
+  const props = page?.properties ?? {};
+  const plain = (rt: any[] | undefined) =>
+    (rt ?? []).map((t) => t?.plain_text ?? '').join('');
+  const names = (p: any) =>
+    (p?.multi_select ?? []).map((o: any) => o?.name).filter(Boolean);
+  return {
+    id: page.id,
+    url: page.url ?? '',
+    title: plain(props[DAILY.title]?.title) || '(제목 없음)',
+    date: props[DAILY.date]?.date?.start?.slice(0, 10) ?? '',
+    categories: names(props[DAILY.category]),
+    tags: names(props[DAILY.tags]),
+  };
+}
+
+/**
+ * 페이지 본문 블록 → 사람이 읽을 줄들. buildItemBlocks 가 만든 모양을 거꾸로 읽는다.
+ * 분류 라벨 heading 은 제목 옆에 이미 보이므로 뺀다. 모르는 블록 종류는 텍스트만 꺼낸다.
+ */
+export function blocksToLines(blocks: any[]): string[] {
+  const labels = new Set(Object.values(DAILY_TEMPLATE.labels));
+  const lines: string[] = [];
+  for (const b of blocks) {
+    const rt = b?.[b?.type]?.rich_text;
+    if (!Array.isArray(rt)) continue;
+    const text = rt.map((t: any) => t?.plain_text ?? '').join('').trim();
+    if (!text) continue;
+    if (b.type.startsWith('heading_') && labels.has(text)) continue;
+    lines.push(text);
+  }
+  return lines;
+}

@@ -3,22 +3,19 @@ import { Agent } from './agent.types';
 import { AgentRegistry } from './agent.registry';
 import { AgentRunner } from './agent.runner';
 import { RunLogModule } from '../runlog/runlog.module';
-import { ReflectionModule } from '../../agents/reflection/reflection.module';
-import { ReflectionAgent } from '../../agents/reflection/reflection.agent';
-import { ChatModule } from '../../agents/chat/chat.module';
-import { ChatAgent } from '../../agents/chat/chat.agent';
+import { AGENT_PLUGINS } from '../../agents/index';
 
 /**
- * ★ 살아있는 봇 목록. 여기 없으면 죽은 코드다.
- * 봇 추가 = imports 에 모듈 1개 + inject 에 Agent 1개 (같은 순서로).
+ * 봇 목록은 src/agents/index.ts (AGENT_PLUGINS) 한 곳에서 관리한다.
+ * 여기는 그 목록을 Nest DI 에 연결만 한다: 모듈 import + Agent 인스턴스 주입 → Registry.
  */
 @Module({
-  imports: [RunLogModule, ReflectionModule, ChatModule /* 봇 추가 시 여기 */],
+  imports: [RunLogModule, ...AGENT_PLUGINS.map((p) => p.module)],
   providers: [
     {
       provide: AgentRegistry,
       useFactory: (...agents: Agent<any, any>[]) => new AgentRegistry(agents),
-      inject: [ReflectionAgent, ChatAgent /* 위와 같은 순서로 */],
+      inject: AGENT_PLUGINS.map((p) => p.agent),
     },
     AgentRunner,
   ],
@@ -41,8 +38,9 @@ export class AgentsModule implements OnModuleInit {
               ? `cron(${t.cron})`
               : t.kind,
         )
+        .concat(a.route ? [`intent:${a.route.intent}`] : [])
         .join(', ');
-      this.logger.log(`  - ${a.id} (${a.name}): ${triggers}`);
+      this.logger.log(`  - ${a.id} (${a.name}): ${triggers || '(라우터 전용)'}`);
     }
   }
 }

@@ -1,8 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { Client } from '@notionhq/client';
-import { NOTION_DBS, NotionDbKey, NotionDbProps } from './notion.map';
+import {
+  DAILY,
+  DailyPageSummary,
+  NOTION_DBS,
+  NotionDbKey,
+  NotionDbProps,
+  blocksToLines,
+  parseDailyPage,
+} from './notion.map';
 
-export type { DailyReflectionPage } from './notion.map';
+export type { DailyReflectionPage, DailyPageSummary } from './notion.map';
+
+/** 조회 한 번에 가져올 페이지 상한 (무한 페이지네이션 방지) */
+const MAX_QUERY_PAGES = 500;
 
 /**
  * Notion I/O 만 담당. DB 별 property 매핑·블록 모양은 notion.map.ts 에 있다.
@@ -40,6 +51,46 @@ export class NotionService {
         children: children.slice(i, i + 100) as any,
       });
     }
+  }
+
+  /**
+   * 일간 회고 DB 에서 날짜 property 가 from~to(포함)인 페이지들. 날짜 → 만든 순서로 정렬.
+   * Notion 은 한 번에 최대 100개만 주므로 next_cursor 로 이어 받는다.
+   */
+  async queryDaily(from: string, to: string): Promise<DailyPageSummary[]> {
+    const dataSourceId = await this.dataSourceOf('daily');
+    const pages: DailyPageSummary[] = [];
+    let cursor: string | undefined;
+    do {
+      const res: any = await this.notion.dataSources.query({
+        data_source_id: dataSourceId,
+        filter: {
+          and: [
+            { property: DAILY.date, date: { on_or_after: from } },
+            { property: DAILY.date, date: { on_or_before: to } },
+          ],
+        } as any,
+        sorts: [
+          { property: DAILY.date, direction: 'ascending' },
+          { timestamp: 'created_time', direction: 'ascending' },
+        ] as any,
+        page_size: 100,
+        start_cursor: cursor,
+      });
+      for (const r of res.results ?? [])
+        if (r?.object === 'page' && 'properties' in r) pages.push(parseDailyPage(r));
+      cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
+    } while (cursor && pages.length < MAX_QUERY_PAGES);
+    return pages;
+  }
+
+  /** 페이지 본문을 줄 단위 텍스트로 (첫 100블록만 — 회고 항목 1개는 보통 5블록 안팎) */
+  async pageLines(pageId: string): Promise<string[]> {
+    const res: any = await this.notion.blocks.children.list({
+      block_id: pageId,
+      page_size: 100,
+    });
+    return blocksToLines(res.results ?? []);
   }
 
   private async dataSourceOf(dbKey: NotionDbKey): Promise<string> {

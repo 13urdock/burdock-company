@@ -16,6 +16,7 @@ import { LlmService } from '../src/infra/llm/llm.service';
 import { ConversationService } from '../src/core/conversation/conversation.service';
 import { ChatAgent } from '../src/agents/chat/chat.agent';
 import { IntentClassifier } from '../src/core/router/intent-classifier';
+import { AgentRegistry } from '../src/core/agent/agent.registry';
 import { CONVERSATION_POLICY } from '../src/core/conversation/conversation.policy';
 import { getDay } from '../src/core/time/day-boundary';
 import type { Channel } from '../src/core/channel/channel.types';
@@ -46,7 +47,8 @@ async function main() {
   await prisma.conversation.deleteMany({ where: { channelId: CHANNEL } });
 
   const chat = new ChatAgent(llm, conversations);
-  const classifier = new IntentClassifier(llm);
+  // 분류기는 등록된 스킬로 의도 목록을 만든다. 여기선 대화 봇만 등록 (chat 분류만 보면 됨)
+  const classifier = new IntentClassifier(llm, new AgentRegistry([chat]));
   const channel: Channel = {
     kind: 'interactive',
     id: CHANNEL,

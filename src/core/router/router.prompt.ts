@@ -1,10 +1,9 @@
-import { ROUTES } from './route-table';
-import { INTENTS } from './router.types';
+import { RouteTable } from './route-table';
 
-export function buildRouterSystemPrompt(): string {
-  const table = INTENTS.map((i) => `- ${i}: ${ROUTES[i].capability}`).join(
-    '\n',
-  );
+export function buildRouterSystemPrompt(routes: RouteTable): string {
+  const table = Object.entries(routes)
+    .map(([intent, r]) => `- ${intent}: ${r.capability}`)
+    .join('\n');
   return `너는 Annie 의 개인 Discord 봇의 라우터다. Annie 가 #메인 채널에 쓴 메시지 하나를 보고 의도를 분류한다. 답변은 하지 않는다 (대화 답변은 대화 봇이 따로 한다).
 
 입력 형식:
@@ -18,7 +17,8 @@ ${table}
 규칙:
 - intent 는 위 목록 중 정확히 하나.
 - supported: 담당이 위 설명 범위 안에서 이 요청을 지금 처리할 수 있으면 true, 아니면 false.
-  (예: "어제 회고 다시 정리해줘" → intent=reflection, supported=false)
+  (예: "어제 회고 다시 정리해줘" → 정리 담당은 오늘 것만 하므로 supported=false)
+- 정리·저장해 달라는 요청과, 이미 저장된 것을 보여 달라는 요청(조회)은 다른 의도다. 목록에 조회 담당이 있으면 "지난주 회고 보여줘" 는 조회다.
 - summary: 요청을 한국어 한 줄(40자 안팎)로 요약.
 - 질문·잡담·맞장구·앞 대화에 대한 대답은 chat 이다.
 - 애매하면 chat 으로 분류한다 (대화 봇이 맥락을 보고 되묻는다).
