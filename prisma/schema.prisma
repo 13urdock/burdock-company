@@ -7,6 +7,8 @@ generator client {
   provider     = "prisma-client"
   output       = "../generated/prisma"
   moduleFormat = "cjs"
+  // 빌드(dist)에서 require 가 .js 를 찾도록 고정. 없으면 환경에 따라 .ts 로 생성될 수 있음
+  importFileExtension = "js"
 }
 
 datasource db {
