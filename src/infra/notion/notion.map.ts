@@ -14,7 +14,21 @@ export interface DailyReflectionPage {
 /** dbKey → 그 DB 에 넣을 값의 타입. DB 추가 시 여기 + NOTION_DBS 에 한 줄씩. */
 export interface NotionDbProps {
   daily: DailyReflectionPage;
+  research: ResearchPage;
 }
+
+/** 리서치 1건 = 페이지 1개. DB 는 scripts/notion-setup-research-db.ts 로 만든다 */
+export interface ResearchPage {
+  title: string;
+  date: string; // 'YYYY-MM-DD' (5AM 경계)
+  question: string; // Annie 가 쓴 원문 요청
+}
+
+export const RESEARCH = {
+  title: '제목', // title
+  date: '날짜', // date
+  question: '질문', // rich_text
+};
 
 export type NotionDbKey = keyof NotionDbProps;
 
@@ -44,7 +58,61 @@ export const NOTION_DBS: { [K in NotionDbKey]: DbDef<NotionDbProps[K]> } = {
       },
     }),
   },
+  research: {
+    envVar: 'NOTION_DB_RESEARCH',
+    build: (p) => ({
+      [RESEARCH.title]: { title: [{ text: { content: p.title.slice(0, 200) } }] },
+      [RESEARCH.date]: { date: { start: p.date } },
+      [RESEARCH.question]: { rich_text: [{ text: { content: p.question.slice(0, 2000) } }] },
+    }),
+  },
 };
+
+/** 리서치 페이지 본문: 요청 정리 → 요약 → 출처 (링크) */
+export function buildResearchBlocks(r: {
+  restatement: string;
+  subQuestions: string[];
+  summary: string;
+  sources: { n: number; title: string; url: string }[];
+}): any[] {
+  const blocks: any[] = [heading('heading_2', '요청 정리'), ...paragraphs(r.restatement)];
+  for (const q of r.subQuestions) blocks.push(bullet(q));
+  blocks.push(heading('heading_2', '요약'), ...paragraphs(r.summary));
+  blocks.push(heading('heading_2', `출처 (${r.sources.length})`));
+  for (const src of r.sources)
+    blocks.push({
+      object: 'block',
+      type: 'numbered_list_item',
+      numbered_list_item: {
+        rich_text: [
+          { type: 'text', text: { content: `[${src.n}] ` } },
+          { type: 'text', text: { content: (src.title || src.url).slice(0, 1900), link: { url: src.url } } },
+        ],
+      },
+    });
+  return blocks;
+}
+
+/** 빈 줄 기준 문단 → paragraph 블록들 (블록당 2000자 제한) */
+function paragraphs(content: string): any[] {
+  return content
+    .split(/\n{2,}/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .flatMap((x) => {
+      const out: any[] = [];
+      for (let i = 0; i < x.length; i += 2000) out.push(paragraph(x.slice(i, i + 2000)));
+      return out;
+    });
+}
+
+function bullet(content: string) {
+  return {
+    object: 'block',
+    type: 'bulleted_list_item',
+    bulleted_list_item: { rich_text: text(content) },
+  };
+}
 
 /**
  * 일간 회고 본문 구조 = Annie 의 Notion "일간회고" 템플릿.

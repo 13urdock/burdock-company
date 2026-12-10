@@ -53,6 +53,48 @@ export class LlmService {
       .join('');
   }
 
+  /**
+   * 서버 도구(web_search 등)를 붙인 한 턴. 도구 실행은 Anthropic 서버가 하므로 우리 쪽 루프는 없다.
+   * 단, 서버 쪽 반복 한도에 걸리면 stop_reason 'pause_turn' 으로 멈춘다 →
+   * 응답을 assistant 메시지로 그대로 붙여 다시 보내면 이어서 한다 (최대 maxResumes 번).
+   * 돌려주는 content 는 모든 응답의 블록을 순서대로 이어 붙인 것.
+   */
+  async withServerTools(
+    system: string,
+    user: string,
+    tools: Anthropic.Messages.ToolUnion[],
+    maxTokens = 16000,
+    maxResumes = 5,
+  ): Promise<{
+    content: Anthropic.Messages.ContentBlock[];
+    stopReason: string | null;
+    usage: { input: number; output: number; searches: number };
+  }> {
+    const messages: Anthropic.Messages.MessageParam[] = [
+      { role: 'user', content: user },
+    ];
+    const content: Anthropic.Messages.ContentBlock[] = [];
+    const usage = { input: 0, output: 0, searches: 0 };
+    let stopReason: string | null = null;
+    for (let i = 0; i <= maxResumes; i++) {
+      const msg = await this.client.messages.create({
+        model: this.model,
+        max_tokens: maxTokens,
+        system,
+        tools,
+        messages,
+      });
+      content.push(...msg.content);
+      usage.input += msg.usage.input_tokens;
+      usage.output += msg.usage.output_tokens;
+      usage.searches += msg.usage.server_tool_use?.web_search_requests ?? 0;
+      stopReason = msg.stop_reason;
+      if (msg.stop_reason !== 'pause_turn') break;
+      messages.push({ role: 'assistant', content: msg.content });
+    }
+    return { content, stopReason, usage };
+  }
+
   /** 텍스트 + 멈춘 이유. stopReason 이 'max_tokens' 면 응답이 중간에 잘린 것. */
   private async completeRaw(system: string, user: string, maxTokens: number) {
     const msg = await this.client.messages.create({

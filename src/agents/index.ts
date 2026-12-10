@@ -10,6 +10,12 @@ import { ReflectionEditModule } from './reflection-edit/reflection-edit.module';
 import { ReflectionEditAgent } from './reflection-edit/reflection-edit.agent';
 import { ReflectionDeleteModule } from './reflection-delete/reflection-delete.module';
 import { ReflectionDeleteAgent } from './reflection-delete/reflection-delete.agent';
+import { ResearchModule } from './research/research.module';
+import { ResearchAgent } from './research/research.agent';
+import { CodingModule } from './coding/coding.module';
+import { CodingAgent } from './coding/coding.agent';
+import { LearningModule } from './learning/learning.module';
+import { LearningAgent } from './learning/learning.agent';
 
 /**
  * ★ 살아있는 스킬(봇) 목록. 여기 없으면 죽은 코드다.
@@ -23,4 +29,8 @@ export const AGENT_PLUGINS: { module: Type<unknown>; agent: Type<Agent<any, any>
   { module: ReflectionLookupModule, agent: ReflectionLookupAgent },
   { module: ReflectionEditModule, agent: ReflectionEditAgent },
   { module: ReflectionDeleteModule, agent: ReflectionDeleteAgent },
+  // 채널별 스킬: #리서치 !리서치 / #개발 !코딩 / #학습 !학습
+  { module: ResearchModule, agent: ResearchAgent },
+  { module: CodingModule, agent: CodingAgent },
+  { module: LearningModule, agent: LearningAgent },
 ];

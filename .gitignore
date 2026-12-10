@@ -83,3 +83,6 @@ data/*.html
 src/blog/
 data/blog-shots/
 data/image/
+
+# coding bot reports (read by the bot, not committed)
+.bot/

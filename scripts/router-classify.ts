@@ -19,6 +19,9 @@ import { REFLECTION_ROUTE } from '../src/agents/reflection/reflection.agent';
 import { REFLECTION_LOOKUP_ROUTE } from '../src/agents/reflection-lookup/reflection-lookup.agent';
 import { REFLECTION_EDIT_ROUTE } from '../src/agents/reflection-edit/reflection-edit.agent';
 import { REFLECTION_DELETE_ROUTE } from '../src/agents/reflection-delete/reflection-delete.agent';
+import { RESEARCH_ROUTE } from '../src/agents/research/research.agent';
+import { CODING_ROUTE } from '../src/agents/coding/coding.agent';
+import { LEARNING_ROUTE } from '../src/agents/learning/learning.agent';
 
 dotenv.config();
 
@@ -38,6 +41,9 @@ const registry = new AgentRegistry([
   fake('reflection-lookup', REFLECTION_LOOKUP_ROUTE),
   fake('reflection-edit', REFLECTION_EDIT_ROUTE),
   fake('reflection-delete', REFLECTION_DELETE_ROUTE),
+  fake('research', RESEARCH_ROUTE),
+  fake('coding', CODING_ROUTE),
+  fake('learning', LEARNING_ROUTE),
 ]);
 const ROUTES = buildRoutes(registry.all());
 
@@ -50,6 +56,7 @@ const SAMPLES = [
   '12월 1일에 뭐 배웠다고 했지?',
   '어제 회고 2번 지워줘',
   '어제 회고 제목 좀 고치고 싶어',
+  '오늘 한 거 학습 채널에 설명해줘',
   'ESP32 토양 습도 센서 종류 좀 조사해줘',
   '안녕! 오늘 날씨 어때?',
   'BullMQ 랑 Redis 가 뭔지 알려줘',

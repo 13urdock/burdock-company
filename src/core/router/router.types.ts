@@ -18,6 +18,7 @@ export const TOPICS = [
   'dev',
   'research',
   'alert',
+  'study',
 ] as const;
 export type TopicKey = (typeof TOPICS)[number];
 
