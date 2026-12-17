@@ -10,9 +10,9 @@ import { AgentRunner } from '../../core/agent/agent.runner';
 import { Agent, AgentContext, ScheduleTrigger } from '../../core/agent/agent.types';
 import { DiscordPushChannel } from '../../core/channel/discord-push.channel';
 import { getDay } from '../../core/time/day-boundary';
-import { isTopicKey } from '../../core/router/router.types';
 import { loadTopicChannelIds } from '../../core/router/topic-channels';
 import { DiscordGateway } from './discord.gateway';
+import { pushChannelIdFor } from './topic-target';
 
 /** 스케줄로 실행될 때의 입력. 봇은 scheduled 를 보고 "알릴 게 없으면 조용히" 등을 정한다 */
 export interface ScheduleInput {
@@ -75,12 +75,7 @@ export class DiscordScheduler implements OnApplicationBootstrap, OnModuleDestroy
 
   /** 한 회차 실행. 예외는 Runner 가 격리하지만, 채널 준비 실패까지 여기서 잡는다 */
   private async fire(agent: Agent<any, any>, trigger: ScheduleTrigger) {
-    const topic = agent.route?.topic;
-    const channelId =
-      (topic && isTopicKey(topic) ? this.topicIds[topic] : undefined) ??
-      this.topicIds.alert ??
-      process.env.DISCORD_CHANNEL_ID ??
-      '';
+    const channelId = pushChannelIdFor(agent, this.topicIds);
     const slot = trigger.label ?? trigger.cron;
     const ctx: AgentContext<ScheduleInput> = {
       userId: 'scheduler',

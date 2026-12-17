@@ -95,6 +95,13 @@ export class AgentRegistry {
       : null;
   }
 
+  /** topic 을 구독한 봇들 ({ kind: 'event', topic }). 'crypto.*' 처럼 끝이 .* 면 접두어 구독 */
+  subscribers(topic: string): Agent<any, any>[] {
+    return this.agents.filter((a) =>
+      a.triggers.some((t) => t.kind === 'event' && topicMatches(t.topic, topic)),
+    );
+  }
+
   schedules(): { agent: Agent<any, any>; trigger: ScheduleTrigger }[] {
     return this.agents.flatMap((agent) =>
       agent.triggers
@@ -120,4 +127,10 @@ function subHelpAgent(head: string, sub: string, subs: string[]): Agent {
       return { ok: false, summary: `모르는 하위 명령 ${head} ${SUB_PREFIX}${sub}`, error: 'BAD_INPUT' };
     },
   };
+}
+
+export function topicMatches(pattern: string, topic: string): boolean {
+  if (pattern === '*') return true;
+  if (pattern.endsWith('.*')) return topic.startsWith(pattern.slice(0, -1));
+  return pattern === topic;
 }
