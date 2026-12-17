@@ -45,6 +45,8 @@ const TOPIC_LABEL: Record<TopicKey, string> = {
   research: '리서치',
   alert: '알림',
   study: '학습',
+  crypto: '코인',
+  notify: '비서',
 };
 
 /**

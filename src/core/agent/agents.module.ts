@@ -38,7 +38,9 @@ export class AgentsModule implements OnModuleInit {
               : t.name
             : t.kind === 'schedule'
               ? `cron(${t.cron})`
-              : t.kind,
+              : t.kind === 'event'
+                ? `event(${t.topic})`
+                : t.kind,
         )
         .concat(a.route ? [`intent:${a.route.intent}`] : [])
         .join(', ');

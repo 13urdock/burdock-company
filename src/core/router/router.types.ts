@@ -19,6 +19,8 @@ export const TOPICS = [
   'research',
   'alert',
   'study',
+  'crypto', // 코인 알림 (이벤트 비서)
+  'notify', // 노션 변화 등 비서 알림
 ] as const;
 export type TopicKey = (typeof TOPICS)[number];
 

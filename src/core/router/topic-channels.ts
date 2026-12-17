@@ -8,6 +8,8 @@ const ENV_KEYS: Record<TopicKey, string> = {
   research: 'DISCORD_CHANNEL_RESEARCH',
   alert: 'DISCORD_CHANNEL_ALERT',
   study: 'DISCORD_CHANNEL_STUDY',
+  crypto: 'DISCORD_CHANNEL_CRYPTO',
+  notify: 'DISCORD_CHANNEL_NOTIFY',
 };
 
 export type TopicChannelIds = Partial<Record<TopicKey, string>>;

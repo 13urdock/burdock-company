@@ -6,7 +6,7 @@ export function pushChannelIdFor(
   agent: Agent<any, any> | null,
   topicIds: Partial<Record<TopicKey, string>>,
 ): string {
-  const topic = agent?.route?.topic;
+  const topic = agent?.route?.topic ?? agent?.outputTopic;
   return (
     (topic && isTopicKey(topic) ? topicIds[topic] : undefined) ??
     topicIds.alert ??

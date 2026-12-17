@@ -29,6 +29,7 @@ const MAX_QUERY_PAGES = 500;
 export class NotionService {
   private notion = new Client({ auth: process.env.NOTION_REFLECTION_TOKEN });
   private dataSourceIds = new Map<string, string>();
+  private botId: string | undefined;
 
   /** dbKey 의 DB 에 페이지를 만들고 page id 를 반환. children 은 본문 블록 (최대 100개). */
   async createPage<K extends NotionDbKey>(
@@ -156,7 +157,10 @@ export class NotionService {
     const envVar = NOTION_DBS[dbKey].envVar;
     const databaseId = process.env[envVar];
     if (!databaseId) throw new Error(`${envVar} 가 설정되지 않음`);
+    return this.dataSourceOfDatabase(databaseId, envVar);
+  }
 
+  private async dataSourceOfDatabase(databaseId: string, label: string): Promise<string> {
     const cached = this.dataSourceIds.get(databaseId);
     if (cached) return cached;
 
@@ -166,10 +170,57 @@ export class NotionService {
     const sources: { id: string }[] = db.data_sources ?? [];
     if (sources.length === 0) {
       throw new Error(
-        `${envVar} 가 링크된 DB 뷰(원본 아님)를 가리킴. 원본 DB 페이지의 ID 로 바꿔줘.`,
+        `${label} 가 링크된 DB 뷰(원본 아님)를 가리킴. 원본 DB 페이지의 ID 로 바꿔줘.`,
       );
     }
     this.dataSourceIds.set(databaseId, sources[0].id);
     return sources[0].id;
   }
+
+  // ── 변화 감시 (이벤트 비서) ──────────────────────────────
+
+  /** 이 통합(봇)의 Notion 사용자 id. 봇이 직접 고친 페이지를 알림에서 빼려고 */
+  async botUserId(): Promise<string> {
+    this.botId ??= ((await this.notion.users.me({})) as any).id as string;
+    return this.botId;
+  }
+
+  /**
+   * databaseId 의 DB 에서 sinceIso 이후 수정된 페이지들 (오래된 순, 최대 100개).
+   * Notion 의 last_edited_time 은 분 단위로 내림된 값이라, 호출 쪽이 1분 여유를 두고 부른다.
+   */
+  async editedSince(databaseId: string, label: string, sinceIso: string): Promise<WatchedPage[]> {
+    const dataSourceId = await this.dataSourceOfDatabase(databaseId, label);
+    const res: any = await this.notion.dataSources.query({
+      data_source_id: dataSourceId,
+      filter: { timestamp: 'last_edited_time', last_edited_time: { on_or_after: sinceIso } } as any,
+      sorts: [{ timestamp: 'last_edited_time', direction: 'ascending' }] as any,
+      page_size: 100,
+    });
+    return (res.results ?? []).map((p: any) => ({
+      id: p.id,
+      url: p.url ?? '',
+      title: titleOf(p.properties),
+      createdTime: p.created_time,
+      lastEditedTime: p.last_edited_time,
+      lastEditedBy: p.last_edited_by?.id ?? '',
+      trashed: Boolean(p.in_trash ?? p.archived),
+    }));
+  }
+}
+
+export interface WatchedPage {
+  id: string;
+  url: string;
+  title: string;
+  createdTime: string;
+  lastEditedTime: string;
+  lastEditedBy: string;
+  trashed: boolean;
+}
+
+/** 어떤 DB 든 type 이 title 인 속성이 제목 */
+function titleOf(props: Record<string, any> | undefined): string {
+  const t = Object.values(props ?? {}).find((v: any) => v?.type === 'title') as any;
+  return (t?.title ?? []).map((r: any) => r.plain_text ?? '').join('').trim() || '(제목 없음)';
 }

@@ -16,6 +16,10 @@ import { CodingModule } from './coding/coding.module';
 import { CodingAgent } from './coding/coding.agent';
 import { LearningModule } from './learning/learning.module';
 import { LearningAgent } from './learning/learning.agent';
+import { CryptoAlertModule } from './crypto-alert/crypto-alert.module';
+import { CryptoAlertAgent } from './crypto-alert/crypto-alert.agent';
+import { NotionDigestModule } from './notion-digest/notion-digest.module';
+import { NotionDigestAgent } from './notion-digest/notion-digest.agent';
 
 /**
  * ★ 살아있는 스킬(봇) 목록. 여기 없으면 죽은 코드다.
@@ -33,4 +37,7 @@ export const AGENT_PLUGINS: { module: Type<unknown>; agent: Type<Agent<any, any>
   { module: ResearchModule, agent: ResearchAgent },
   { module: CodingModule, agent: CodingAgent },
   { module: LearningModule, agent: LearningAgent },
+  // 이벤트 비서: 감시자(src/watchers)가 변화를 알리면 실행 (명령어 없음)
+  { module: CryptoAlertModule, agent: CryptoAlertAgent },
+  { module: NotionDigestModule, agent: NotionDigestAgent },
 ];

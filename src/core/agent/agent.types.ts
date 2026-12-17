@@ -63,6 +63,8 @@ export interface Agent<I = unknown, O = unknown> {
   readonly needs?: Capability[];
   /** 있으면 #메인 자연어 요청으로도 실행된다. 없으면 명령어·스케줄로만 */
   readonly route?: AgentRoute;
+  /** route 없이 사람 없이 도는 봇(이벤트·스케줄 전용)의 결과 채널 키. route.topic 이 있으면 그걸 쓴다 */
+  readonly outputTopic?: string;
   run(ctx: AgentContext<I>): Promise<AgentResult<O>>;
 }
 
