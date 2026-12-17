@@ -31,7 +31,11 @@ export const LEARNING_ROUTE: AgentRoute = {
 export class LearningAgent implements Agent<CommandInput, { date: string; research: number; coding: number }> {
   readonly id = 'learning';
   readonly name = '학습 설명';
-  readonly triggers: Trigger[] = [{ kind: 'command', name: '!학습', argHint: '[오늘|어제|12/9]' }];
+  readonly triggers: Trigger[] = [
+    { kind: 'command', name: '!학습', argHint: '[오늘|어제|12/9]' },
+    // 매일 밤 #학습 자동 설명. 시간은 .env LEARNING_CRON 으로 바꿀 수 있음 (기본 23:30, Asia/Seoul)
+    { kind: 'schedule', cron: process.env.LEARNING_CRON ?? '30 23 * * *', label: 'nightly' },
+  ];
   readonly needs: Capability[] = ['llm'];
   readonly route = LEARNING_ROUTE;
 
@@ -43,6 +47,8 @@ export class LearningAgent implements Agent<CommandInput, { date: string; resear
   async run(ctx: AgentContext<CommandInput>): Promise<AgentResult<{ date: string; research: number; coding: number }>> {
     const query = (ctx.input.text ?? ctx.input.args ?? '').trim();
     const today = ctx.day.dateString;
+    /** 스케줄 실행이면 알릴 게 없을 때 아무것도 안 보낸다 (스팸 필터, 하네스 규약 10) */
+    const scheduled = (ctx.input as { scheduled?: boolean }).scheduled === true;
 
     // 1) 어느 날 — 하루만. 기간 말이 없으면 오늘
     const parsed = parseDateRange(query, today) ?? (hasNoDateHint(query.replace(/학습|설명|정리|한\s*거|한\s*것|했/g, '')) ? { from: today, to: today, label: '오늘' } : null);
@@ -70,6 +76,7 @@ export class LearningAgent implements Agent<CommandInput, { date: string; resear
       return '';
     });
     if (isEmpty(material, gitLog)) {
+      if (scheduled) return { ok: true, summary: `${date} 기록 없음 (스케줄, 조용히 건너뜀)`, data: { date, research: 0, coding: 0 } };
       await ctx.channel.send(`${date} 에는 설명할 기록이 없어 (봇 실행 로그도, 커밋도 없음).`);
       return { ok: true, summary: `${date} 기록 없음`, data: { date, research: 0, coding: 0 } };
     }
