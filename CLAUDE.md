@@ -1,6 +1,6 @@
 # daily-agent — Claude Code 공통 지침
 
-Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\agent`), Discord가 인터페이스.
+Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current\agent`), Discord가 인터페이스.
 목표는 두 가지: (1) 실제로 쓰는 개인 AI 인프라, (2) 프리랜서 에이전트 빌더 포트폴리오.
 **성공 기준은 "끝까지 만들어서 동작시키는 것", 그리고 Annie가 그 구현을 이해하는 것.**
 

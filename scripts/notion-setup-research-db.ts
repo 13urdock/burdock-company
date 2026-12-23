@@ -3,7 +3,7 @@
  *
  * 준비: Notion 에서 DB 를 넣을 페이지를 하나 정하고, 그 페이지에 통합(NOTION_REFLECTION_TOKEN 의 integration)을 연결
  *       (페이지 오른쪽 위 ··· → 연결 → 통합 선택). 페이지 URL 끝의 32자리가 page id.
- * 실행 (PowerShell, C:\agent):
+ * 실행 (PowerShell, C:\dev\current\agent):
  *   npx ts-node scripts/notion-setup-research-db.ts <page id>
  * 출력된 id 를 .env 에 NOTION_DB_RESEARCH=<id> 로 넣고 봇 재시작.
  */

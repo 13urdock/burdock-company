@@ -191,7 +191,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
           report ? `보고서: \`${wt.path}\\${REPORT_PATH.replace('/', '\\')}\` (#학습 \`!학습\` 에서 풀어서 설명해줄게)` : '_보고서 파일이 없어._',
           `_턴 ${run.turns ?? '?'} · ${Math.round(run.durationMs / 60_000)}분${run.costUsd != null ? ` · 비용 추정 $${run.costUsd.toFixed(2)}` : ''}_`,
           commits
-            ? `**확인 후 머지 (PowerShell, C:\\agent)**\n\`\`\`\ngit diff main...${wt.branch}\ngit merge --no-ff ${wt.branch}\ngit worktree remove "${wt.path}"\n\`\`\``
+            ? `**확인 후 머지 (PowerShell, ${repo})**\n\`\`\`\ngit diff main...${wt.branch}\ngit merge --no-ff ${wt.branch}\ngit worktree remove "${wt.path}"\n\`\`\``
             : '',
         ]
           .filter(Boolean)

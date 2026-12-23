@@ -1,9 +1,9 @@
 @echo off
 setlocal
 chcp 65001 >nul
-rem Runs from anywhere: works in C:\agent, then returns to the original folder.
+rem Runs from anywhere: works in the project root, then returns to the original folder.
 rem Keep this file ASCII-only. Non-ASCII text after chcp breaks cmd parsing.
-pushd C:\agent || (echo [blog] C:\agent not found & exit /b 1)
+pushd "%~dp0.." || (echo [blog] project root not found & exit /b 1)
 
 set "SUB=%~1"
 set "REST="
@@ -23,7 +23,7 @@ echo   blog images [--only DIR] [--force]          prepare thumbnail/images
 echo   blog post   [--keep] [--dry-run] [--only DIR]  save drafts to Naver
 echo   blog all    [--keep]                         images, then post
 echo   blog login                                   refresh Naver session
-echo drafts folder: C:\agent\src\blog
+echo drafts folder: %CD%\src\blog
 cmd /c exit 1
 
 :end

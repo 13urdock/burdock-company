@@ -2,7 +2,7 @@
  * #메인 이어지는 대화 standalone 검증 (Discord 없이, 실제 DB + 실제 LLM).
  * 스크린샷에서 실패했던 대화를 그대로 재현해서, 앞 대화를 기억하는지 본다.
  *
- * 실행 (PowerShell, C:\agent):
+ * 실행 (PowerShell, C:\dev\current\agent):
  *   npx prisma migrate dev --name add_conversation   # 처음 한 번 (테이블 생성)
  *   npx ts-node scripts/chat-session.ts               # 대화 재현
  *   npx ts-node scripts/chat-session.ts --show        # 저장된 세션·턴만 출력 (LLM 호출 없음)

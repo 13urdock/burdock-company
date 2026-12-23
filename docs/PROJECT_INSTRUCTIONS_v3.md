@@ -37,7 +37,7 @@ Annie는 다양한 툴/스택을 직접 다뤄보며 배우는 것이 목표이�
 ## 프로젝트 컨텍스트 (대화 시작 시 기본 전제)
 
 ### 시스템 개요
-- **daily-agent**: NestJS 백엔드 (경로 `C:\agent`). 단일 앱 유지, 모노레포 분리 안 함
+- **daily-agent**: NestJS 백엔드 (경로 `C:\dev\current\agent`). 단일 앱 유지, 모노레포 분리 안 함
 - **인터페이스**: Discord (현재 유일). 이후 Next.js 아카이브 웹페이지 추가 예정
 - **데이터 저장**: Prisma + SQLite (원시 기록·실행 로그) / Notion (정리된 결과물)
 - **LLM**: Anthropic SDK. `CLAUDE_MODEL` 환경변수로 교체 가능

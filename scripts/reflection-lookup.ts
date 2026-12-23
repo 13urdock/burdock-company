@@ -1,7 +1,7 @@
 /**
  * 회고 조회 스킬 standalone 검증 (Discord·NestJS 없이).
  *
- * 실행 (PowerShell, C:\agent):
+ * 실행 (PowerShell, C:\dev\current\agent):
  *   npx ts-node scripts/reflection-lookup.ts "지난주"            # 기간 해석만 (네트워크 X)
  *   npx ts-node scripts/reflection-lookup.ts "지난주" --notion   # 실제 Notion 조회 + Discord 에 갈 출력 그대로
  *   npx ts-node scripts/reflection-lookup.ts "크리스마스 즈음" --notion   # 규칙이 못 읽으면 LLM 으로

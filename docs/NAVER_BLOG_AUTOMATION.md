@@ -1,7 +1,7 @@
 # 네이버 블로그 자동화 — 진행 정리
 
 원본: claude.ai 프로젝트 문서(2026-09-05 세션). 2026-12-01 저장소로 이전하며 이후 변경점을 맨 위에 추가.
-코드 위치 `C:\agent\scripts\` (단일 NestJS 앱의 standalone 스크립트). 블로그 계정: `wooeconomist`.
+코드 위치 `C:\dev\current\agent\scripts\` (단일 NestJS 앱의 standalone 스크립트). 블로그 계정: `wooeconomist`.
 
 ## ★ 2026-10 이후 바뀐 점 (아래 본문보다 우선)
 
@@ -40,7 +40,7 @@
 
 ---
 
-## 1. 스크립트 (PowerShell, 루트 `C:\agent`)
+## 1. 스크립트 (PowerShell, 루트 `C:\dev\current\agent`)
 
 전제: `npm i -D playwright` + `npx playwright install chromium`.
 

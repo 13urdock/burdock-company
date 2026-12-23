@@ -2,7 +2,7 @@
  * 감시자 standalone 검증 (Discord·NestJS·DB 없이). 감시자를 두 번 돌려서 무엇을 알릴지 출력만 한다.
  * 저장소는 메모리라 실제 봇의 기준값(cursor·RSI 구간)은 건드리지 않는다.
  *
- * 실행 (PowerShell, C:\agent):
+ * 실행 (PowerShell, C:\dev\current\agent):
  *   npx ts-node scripts/watch-once.ts crypto     # 업비트 공개 시세 → RSI·24h 등락 (키 필요 없음)
  *   npx ts-node scripts/watch-once.ts notion     # Notion DB 들 → 1회차는 기준만, 2회차는 최근 N분 변화
  *   $env:WATCH_LOOKBACK_MIN=120; npx ts-node scripts/watch-once.ts notion   # 2시간 전부터 본다
