@@ -1,0 +1,4 @@
+# 줄바꿈은 어디서나 LF. PC(Windows)의 자동 변환(CRLF)에 맡기면 도구가 고친 줄만 LF 가 되어 한 파일에 둘이 섞인다
+* text=auto eol=lf
+# cmd 는 CRLF 여야 안전하다
+*.cmd text eol=crlf
