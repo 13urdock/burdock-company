@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { JsonValidator, parseJsonLoose } from './json-parse';
+import { sendByCli } from './claude-cli';
+import { LlmConnectionError, type LlmReply } from './llm.types';
 import { settings } from '../../config/settings';
 import { errorMessage } from '../../shared/unknown';
 
 type Params = Anthropic.Messages.MessageCreateParamsNonStreaming;
 
-/** 다시 보내도 연결이 안 된다. 질문을 바꿔 다시 물을 일이 아니므로 부르는 쪽도 그만둔다 */
-export class LlmConnectionError extends Error {}
+export { LlmConnectionError } from './llm.types';
 
 /** 여러 턴 대화용 메시지 한 칸 (Anthropic messages 배열 형식) */
 export interface LlmMessage {
@@ -119,7 +120,7 @@ export class LlmService {
    * 답이 한도(max_tokens)에서 잘리면 한도를 늘려 한 번 더 묻는다.
    * 모델이 생각하는 데 쓰는 토큰도 이 한도에 들어가서, 짧은 답도 잘릴 수 있다.
    */
-  private async answer(params: Params): Promise<Anthropic.Messages.Message> {
+  private async answer(params: Params): Promise<LlmReply> {
     const msg = await this.send(params);
     if (msg.stop_reason !== 'max_tokens') return msg;
     const more = Math.max(
@@ -136,7 +137,8 @@ export class LlmService {
    * 요청 하나. 스트림으로 받는다: 오래 걸리는 답을 한 번에 기다리면 중간 장비가 조용한 연결을 끊는다.
    * SDK 는 답이 시작되기 전의 실패(429, 5xx)만 다시 보내므로, 받다가 끊긴 것과 시간 초과는 여기서 다시 보낸다.
    */
-  private async send(params: Params): Promise<Anthropic.Messages.Message> {
+  private async send(params: Params): Promise<LlmReply> {
+    if (settings.llm.billing === 'subscription') return this.sendByPlan(params);
     const { requestTimeoutMs, connectionRetries } = settings.llm;
     for (let attempt = 1; ; attempt++) {
       const started = Date.now();
@@ -165,6 +167,16 @@ export class LlmService {
         );
       }
     }
+  }
+
+  /** 구독으로 보낸다. 실패해도 API 키로 다시 보내지 않는다 */
+  private async sendByPlan(params: Params): Promise<LlmReply> {
+    const started = Date.now();
+    const reply = await sendByCli(params);
+    this.logger.log(
+      `구독 ${Math.round((Date.now() - started) / 1000)}초, 출력 ${reply.usage.output_tokens} 토큰, ${reply.stop_reason}`,
+    );
+    return reply;
   }
 
   /** 텍스트 + 멈춘 이유. stopReason 이 'max_tokens' 면 응답이 중간에 잘린 것. */

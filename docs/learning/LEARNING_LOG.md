@@ -21,6 +21,7 @@
 - [ ] 14. 오래 걸리는 대화 — 기다리는 프로그램과 이벤트마다 깨어나는 프로그램, 상태를 밖에 저장하기, 놓친 이벤트 따라잡기 (`agents/blog/blog.post-flow.ts`, `infra/discord/discord-forum.ts`)
 - [ ] 15. 에이전트의 말 대신 종료 코드로 완료 판정하기 — 검증자와 작업자 분리, 되먹임 고리, 검사 규칙을 바꿔서 통과하는 것 막기 (`agents/coding/coding.agent.ts` 의 `implement`, `worktree.ts` 의 `gateChanges`)
 - [ ] 16. 네트워크가 끊길 때 — 제한 시간, 재시도가 겹쳐 곱해지는 문제, 다시 물을 오류와 그만둘 오류 (`infra/llm/llm.service.ts` 의 `send`)
+- [ ] 17. 같은 요청을 두 길로 보내기 — 봇은 그대로 두고 어댑터만 바꾸기, 모르는 상태면 멈추기(fail closed) (`infra/llm/claude-cli.ts`)
 
 ## 세션 기록
 

@@ -80,6 +80,15 @@ export function buildSettings(env: EnvReader) {
         'claude-sonnet-5',
         '모든 봇이 쓰는 Claude 모델',
       ),
+      /**
+       * api: ANTHROPIC_API_KEY 로 과금. subscription: 이 PC 에 로그인된 claude 로 보내 구독 한도에서 쓴다.
+       * subscription 이면 API 키는 전혀 쓰지 않는다. 한도가 끝나면 오류로 끝난다
+       */
+      billing: env.oneOf(
+        'CLAUDE_BILLING',
+        ['api', 'subscription'],
+        'Claude 사용료를 어디서 낼지: api(키) 또는 subscription(구독 로그인)',
+      ),
       /** 블로그만 쓴다. 회고·대화는 다른 회사로 보내지 않는다 (infra/llm/text-llm.service.ts) */
       textProviders: env.list(
         'LLM_PROVIDERS',

@@ -1,5 +1,5 @@
-import { spawn } from 'child_process';
-import { settings, childEnv } from '../../config/settings';
+import { settings } from '../../config/settings';
+import { runProcess } from '../../shared/process/run-process';
 import { asArray, isRecord, toText } from '../../shared/unknown';
 
 /**
@@ -63,76 +63,44 @@ export async function runClaudeCode(opts: {
   onSpawn?: (pid: number | undefined) => void;
 }): Promise<ClaudeRunResult> {
   const bin = opts.bin ?? settings.coding.claudeBin;
-  const win = process.platform === 'win32';
-  const args = [
-    '-p',
-    '--output-format',
-    'json',
-    '--permission-mode',
-    'dontAsk',
-    '--allowedTools',
-    ALLOWED_TOOLS.join(','),
-    ...(opts.resume ? ['--resume', opts.resume] : []),
-  ];
   const started = Date.now();
-
-  return new Promise((resolve) => {
-    const child = spawn(
-      win ? `"${bin}"` : bin,
-      win ? args.map((a) => `"${a}"`) : args,
-      {
-        cwd: opts.cwd,
-        shell: win,
-        windowsHide: true,
-        env: childEnv({ CLAUDE_CODE_HEADLESS_BOT: '1' }),
-      },
-    );
-    opts.onSpawn?.(child.pid);
-
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
-    // 조각 경계에서 한글이 잘려 깨지지 않게 스트림이 글자 단위로 이어 붙이게 한다
-    child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
-    child.stderr
-      .setEncoding('utf8')
-      .on('data', (d: string) => (stderr = (stderr + d).slice(-4000)));
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      killTree(child.pid);
-    }, opts.timeoutMs);
-
-    const finish = (exitCode: number | null, spawnError?: string) => {
-      clearTimeout(timer);
-      const json = parseLastJson(stdout);
-      resolve({
-        ok: !!json && !timedOut,
-        result: toText(json?.result ?? spawnError),
-        isError: json ? !!json.is_error : true,
-        timedOut,
-        costUsd:
-          typeof json?.total_cost_usd === 'number' ? json.total_cost_usd : null,
-        turns: typeof json?.num_turns === 'number' ? json.num_turns : null,
-        durationMs: Date.now() - started,
-        sessionId:
-          typeof json?.session_id === 'string' ? json.session_id : null,
-        permissionDenials: asArray(json?.permission_denials).length,
-        exitCode,
-        stderrTail: (spawnError ? `${spawnError}\n` : '') + stderr.slice(-800),
-      });
-    };
-    child.on('error', (e) =>
-      finish(
-        null,
-        `실행 실패 (${bin} 를 찾을 수 없음? CLAUDE_CODE_BIN 확인): ${e.message}`,
-      ),
-    );
-    child.on('close', (code) => finish(code));
-
-    child.stdin.write(opts.prompt);
-    child.stdin.end();
+  const r = await runProcess({
+    bin,
+    args: [
+      '-p',
+      '--output-format',
+      'json',
+      '--permission-mode',
+      'dontAsk',
+      '--allowedTools',
+      ALLOWED_TOOLS.join(','),
+      ...(opts.resume ? ['--resume', opts.resume] : []),
+    ],
+    cwd: opts.cwd,
+    timeoutMs: opts.timeoutMs,
+    stdin: opts.prompt,
+    env: { CLAUDE_CODE_HEADLESS_BOT: '1' },
+    shellOnWindows: true,
+    onSpawn: opts.onSpawn,
   });
+  const spawnError =
+    r.spawnError &&
+    `실행 실패 (${bin} 를 찾을 수 없음? CLAUDE_CODE_BIN 확인): ${r.spawnError}`;
+  const json = parseLastJson(r.stdout);
+  return {
+    ok: !!json && !r.timedOut,
+    result: toText(json?.result ?? spawnError),
+    isError: json ? !!json.is_error : true,
+    timedOut: r.timedOut,
+    costUsd:
+      typeof json?.total_cost_usd === 'number' ? json.total_cost_usd : null,
+    turns: typeof json?.num_turns === 'number' ? json.num_turns : null,
+    durationMs: Date.now() - started,
+    sessionId: typeof json?.session_id === 'string' ? json.session_id : null,
+    permissionDenials: asArray(json?.permission_denials).length,
+    exitCode: r.code,
+    stderrTail: (spawnError ? `${spawnError}\n` : '') + r.stderr.slice(-800),
+  };
 }
 
 /** --output-format json 은 객체 하나. 앞에 경고 줄이 섞여도 마지막 '{' 줄부터 파싱 */
@@ -155,20 +123,5 @@ export function parseLastJson(out: string): Record<string, unknown> | null {
       }
     }
     return null;
-  }
-}
-
-export function killTree(pid: number | undefined) {
-  if (!pid) return;
-  if (process.platform === 'win32') {
-    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
-      windowsHide: true,
-    }).on('error', () => {});
-  } else {
-    try {
-      process.kill(pid, 'SIGTERM');
-    } catch {
-      /* 이미 종료 */
-    }
   }
 }

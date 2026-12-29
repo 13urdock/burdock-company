@@ -38,6 +38,21 @@ export class EnvReader {
     return this.value(key, fallback, about, required) ?? fallback;
   }
 
+  /** 정해진 값 중 하나. 모르는 값이면 봇을 켜지 않는다 (과금 방식처럼 짐작하면 안 되는 설정용) */
+  oneOf<T extends string>(
+    key: string,
+    choices: readonly [T, ...T[]],
+    about: string,
+  ): T {
+    const raw = this.value(key, choices[0], about) ?? choices[0];
+    const found = choices.find((c) => c === raw);
+    if (!found)
+      throw new Error(
+        `.env 의 ${key}=${raw} 는 쓸 수 없는 값. ${choices.join(' 또는 ')} 로 적기`,
+      );
+    return found;
+  }
+
   number(key: string, fallback: number, about: string): number {
     const raw = this.value(key, String(fallback), about);
     if (raw === undefined) return fallback;

@@ -89,6 +89,15 @@
 - 답이 `max_tokens` 에서 잘리면 한도를 늘려 한 번 더 묻는다. 모델이 생각하는 토큰도 이 한도에 들어간다
 - 요청마다 걸린 시간과 출력 토큰을 콘솔 로그에 남긴다
 
+## 구독으로 쓰기 (`CLAUDE_BILLING=subscription`, `infra/llm/claude-cli.ts`)
+
+- 봇은 바뀌지 않는다. `LlmService.send` 한 곳에서 API 대신 `claude -p` 로 보낸다. 요청마다 프로세스를 하나 띄운다
+- API 키로 넘어가지 않는다. 로그인이 풀렸거나 한도가 끝나면 오류로 끝난다. claude 가 API 키로 과금된다고 알리면 바로 멈춘다
+- 도구는 주지 않는다. 웹 검색이 필요한 요청에만 `WebSearch` 하나. 개인 설정·훅·CLAUDE.md 는 읽지 않는다
+- `max_tokens` 는 적용되지 않는다. 검색 횟수도 프롬프트로만 제한한다
+- 검색 출처는 모델이 적은 주소 중 **검색 결과에 실제로 있던 것만** 남긴다. API 의 citation 과 달리 인용한 원문 조각이 없어서, 그 문장이 정말 그 글에 있는지는 약하게만 보장된다
+- 이 PC 에서 혼자 쓸 때만 쓴다. 다른 사람에게 서비스하면 API 키를 써야 한다 (code.claude.com/docs/en/legal-and-compliance)
+
 ## 웹 검색과 출처 (`infra/llm/web-sources.ts`)
 
 - 출처는 API 가 붙인 citation 에서만 만든다. citation 이 없으면 블로그는 글을 쓰지 않고, 검색 횟수와 결과 수를 오류에 적는다

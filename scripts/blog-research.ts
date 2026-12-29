@@ -5,7 +5,7 @@
  *   npx ts-node scripts/blog-research.ts "경제"            # 지금 봇과 같은 설정
  *   npx ts-node scripts/blog-research.ts "경제" --filter   # e385c78 까지의 설정 (비교용)
  *
- * 한 번에 웹 검색을 settings.blog.maxSearches 번까지 하고 API 로 과금된다.
+ * 한 번에 웹 검색을 settings.blog.maxSearches 번까지 한다. CLAUDE_BILLING=subscription 이면 구독 한도, 아니면 API 로 과금된다.
  * 필요한 .env: ANTHROPIC_API_KEY (값은 출력하지 않음)
  */
 import { buildFactPrompt } from '../src/agents/blog/writer.prompt';
@@ -25,7 +25,9 @@ async function main() {
   if (filter) delete tool.allowed_callers;
 
   const llm = new LlmService();
-  console.log(`주제 "${topic}", 모델 ${llm.modelId}, filter=${filter}`);
+  console.log(
+    `주제 "${topic}", 모델 ${llm.modelId}, filter=${filter}, 과금=${settings.llm.billing}`,
+  );
   const started = Date.now();
   const today = new Date().toLocaleDateString('sv-SE', {
     timeZone: 'Asia/Seoul',
