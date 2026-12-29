@@ -44,10 +44,23 @@ export function selectChanges(
 }
 
 /** 감시할 DB 목록: NOTION_WATCH(쉼표로 .env 키 이름들) 또는 값이 있는 NOTION_DB_* 전부 */
-export function watchTargets(env: NodeJS.ProcessEnv): { label: string; envVar: string; databaseId: string }[] {
-  const keys = (env.NOTION_WATCH ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  const names = keys.length ? keys : Object.keys(env).filter((k) => k.startsWith('NOTION_DB_')).sort();
+export function watchTargets(
+  env: NodeJS.ProcessEnv,
+): { label: string; envVar: string; databaseId: string }[] {
+  const keys = (env.NOTION_WATCH ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const names = keys.length
+    ? keys
+    : Object.keys(env)
+        .filter((k) => k.startsWith('NOTION_DB_'))
+        .sort();
   return names
     .filter((k) => env[k]?.trim())
-    .map((k) => ({ envVar: k, label: k.replace(/^NOTION_DB_/, ''), databaseId: env[k]!.trim() }));
+    .map((k) => ({
+      envVar: k,
+      label: k.replace(/^NOTION_DB_/, ''),
+      databaseId: env[k]!.trim(),
+    }));
 }

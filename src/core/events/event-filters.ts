@@ -30,7 +30,8 @@ export class DedupeWindow {
   }
 
   restore(entries: [string, number][], now: number) {
-    for (const [k, t] of entries) if (now - t < this.ttlMs) this.seenAt.set(k, t);
+    for (const [k, t] of entries)
+      if (now - t < this.ttlMs) this.seenAt.set(k, t);
   }
 }
 
@@ -45,7 +46,9 @@ export class TopicRateLimiter {
   ) {}
 
   accept(topic: string, now: number): boolean {
-    const recent = (this.hits.get(topic) ?? []).filter((t) => now - t < this.windowMs);
+    const recent = (this.hits.get(topic) ?? []).filter(
+      (t) => now - t < this.windowMs,
+    );
     if (recent.length >= this.limit) {
       this.hits.set(topic, recent);
       this.dropped.set(topic, (this.dropped.get(topic) ?? 0) + 1);
@@ -65,7 +68,11 @@ export class TopicRateLimiter {
 }
 
 /** 연속 실패 횟수 → 다음 대기 시간. 1회 실패: base×2, 2회: ×4 ... 최대 maxMs */
-export function backoffMs(baseMs: number, failures: number, maxMs: number): number {
+export function backoffMs(
+  baseMs: number,
+  failures: number,
+  maxMs: number,
+): number {
   if (failures <= 0) return baseMs;
   return Math.min(maxMs, baseMs * 2 ** Math.min(failures, 16));
 }

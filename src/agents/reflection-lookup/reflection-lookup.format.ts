@@ -1,4 +1,7 @@
-import { DAILY_TEMPLATE, DailyPageSummary } from '../../infra/notion/notion.map';
+import {
+  DAILY_TEMPLATE,
+  DailyPageSummary,
+} from '../../infra/notion/notion.map';
 import { DateRange, shortLabel } from '../../shared/reflection/date-range';
 
 /** 본문까지 보여줄 최대 항목 수. 넘으면 제목만 (Notion 호출 수·메시지 길이 보호) */
@@ -39,7 +42,9 @@ export function formatLookup(v: LookupView): string {
         out.push('', `**${p.date ? shortLabel(p.date) : '(날짜 없음)'}**`);
         lastDate = p.date;
       }
-      const cats = p.categories.length ? `[${p.categories.map(label).join(', ')}] ` : '';
+      const cats = p.categories.length
+        ? `[${p.categories.map(label).join(', ')}] `
+        : '';
       const link = p.url ? ` [열기](<${p.url}>)` : '';
       out.push(`• ${cats}${p.title}${link}`);
       if (v.bodies.has(p.id)) {
@@ -47,16 +52,24 @@ export function formatLookup(v: LookupView): string {
         if (body === null) out.push('   (본문을 못 불러왔어)');
         else if (body && body.length) {
           const text = body.join(' / ');
-          out.push(`   ${text.length > BODY_CHARS ? text.slice(0, BODY_CHARS) + '…' : text}`);
+          out.push(
+            `   ${text.length > BODY_CHARS ? text.slice(0, BODY_CHARS) + '…' : text}`,
+          );
         }
       }
     }
     if (pages.length > DETAIL_LIMIT)
-      out.push('', `_항목이 ${DETAIL_LIMIT}개보다 많아서 제목만 보여줬어. 하루를 지정하면 본문까지 보여줄게._`);
+      out.push(
+        '',
+        `_항목이 ${DETAIL_LIMIT}개보다 많아서 제목만 보여줬어. 하루를 지정하면 본문까지 보여줄게._`,
+      );
   }
 
   if (v.unsavedToday)
-    out.push('', `📝 아직 정리 안 된 오늘 메모 ${v.unsavedToday}개가 있어 (!회고 로 정리하면 여기 나와).`);
+    out.push(
+      '',
+      `📝 아직 정리 안 된 오늘 메모 ${v.unsavedToday}개가 있어 (!회고 로 정리하면 여기 나와).`,
+    );
   return out.join('\n');
 }
 

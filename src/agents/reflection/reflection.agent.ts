@@ -246,7 +246,9 @@ export class ReflectionAgent implements Agent<
           result: value,
           appliedChatIds: opts.appliedChatIds,
         })
-        .catch((e) => ctx.log(`lastOrganized 저장 실패(무시): ${e?.message ?? e}`));
+        .catch((e) =>
+          ctx.log(`lastOrganized 저장 실패(무시): ${e?.message ?? e}`),
+        );
       return { ok: true, value };
     } catch (e: any) {
       const error = e?.message ?? String(e);

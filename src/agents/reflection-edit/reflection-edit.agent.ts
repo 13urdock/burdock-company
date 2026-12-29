@@ -41,7 +41,10 @@ const CONFIRM_TIMEOUT_MS = 300_000;
  * LLM 은 고친 JSON 만 만든다. Notion 에 쓰는 건 확인 버튼 뒤의 코드뿐이다.
  */
 @Injectable()
-export class ReflectionEditAgent implements Agent<CommandInput, { pageId: string; changed: string[] }> {
+export class ReflectionEditAgent implements Agent<
+  CommandInput,
+  { pageId: string; changed: string[] }
+> {
   readonly id = 'reflection-edit';
   readonly name = '회고 수정';
   readonly triggers: Trigger[] = [
@@ -79,16 +82,22 @@ export class ReflectionEditAgent implements Agent<CommandInput, { pageId: string
     this.active.begin(ctx.userId, ctx.channel.id, this.id);
     const ask = await ctx.channel
       .ask({
-      type: 'text',
-      question:
-        `${describePage(page)}\n${formatItem(before)}\n\n` +
-        '어떻게 고칠까? 한 메시지로 써줘. (예: "분류를 문제로", "액션에 매일 10분 복습 추가", "제목을 짧게")',
+        type: 'text',
+        question:
+          `${describePage(page)}\n${formatItem(before)}\n\n` +
+          '어떻게 고칠까? 한 메시지로 써줘. (예: "분류를 문제로", "액션에 매일 10분 복습 추가", "제목을 짧게")',
         timeoutMs: INSTRUCTION_TIMEOUT_MS,
       })
       .finally(() => this.active.end(ctx.userId, ctx.channel.id, this.id));
     if (ask.status === 'unsupported') {
-      await ctx.channel.send('여기선 대답을 받을 수 없어. 회고 채널이나 #메인 에서 다시 해줘.');
-      return { ok: false, summary: '텍스트 입력 불가 채널', error: 'BAD_INPUT' };
+      await ctx.channel.send(
+        '여기선 대답을 받을 수 없어. 회고 채널이나 #메인 에서 다시 해줘.',
+      );
+      return {
+        ok: false,
+        summary: '텍스트 입력 불가 채널',
+        error: 'BAD_INPUT',
+      };
     }
     if (ask.status === 'timeout') {
       await ctx.channel.send('시간이 지나서 그만둘게. 아무것도 안 바꿨어.');
@@ -110,13 +119,17 @@ export class ReflectionEditAgent implements Agent<CommandInput, { pageId: string
     } catch (e: any) {
       const error = e?.message ?? String(e);
       ctx.log(error);
-      await ctx.channel.send('고친 결과를 만들지 못했어. 아무것도 안 바꿨어. 다시 해줘.');
+      await ctx.channel.send(
+        '고친 결과를 만들지 못했어. 아무것도 안 바꿨어. 다시 해줘.',
+      );
       return { ok: false, summary: '수정안 생성 실패', error };
     }
 
     const changes = diffItems(before, after);
     if (changes.length === 0) {
-      await ctx.channel.send('지시대로 해도 바뀌는 게 없어. 아무것도 안 바꿨어.');
+      await ctx.channel.send(
+        '지시대로 해도 바뀌는 게 없어. 아무것도 안 바꿨어.',
+      );
       return { ok: true, summary: '수정 사항 없음' };
     }
 
@@ -139,10 +152,17 @@ export class ReflectionEditAgent implements Agent<CommandInput, { pageId: string
     await this.notion.replaceDailyItem(
       page.id,
       blockIds,
-      { title: after.title, date: page.date, category: after.category, tags: after.tags },
+      {
+        title: after.title,
+        date: page.date,
+        category: after.category,
+        tags: after.tags,
+      },
       { text: after.text, situation: after.situation, action: after.action },
     );
-    await ctx.channel.send(`수정했어: ${after.title}${page.url ? `\n<${page.url}>` : ''}`);
+    await ctx.channel.send(
+      `수정했어: ${after.title}${page.url ? `\n<${page.url}>` : ''}`,
+    );
     const changed = changes.map((c) => c.split('**')[1]);
     return {
       ok: true,

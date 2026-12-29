@@ -44,7 +44,9 @@ export class AgentsModule implements OnModuleInit {
         )
         .concat(a.route ? [`intent:${a.route.intent}`] : [])
         .join(', ');
-      this.logger.log(`  - ${a.id} (${a.name}): ${triggers || '(라우터 전용)'}`);
+      this.logger.log(
+        `  - ${a.id} (${a.name}): ${triggers || '(라우터 전용)'}`,
+      );
     }
   }
 }

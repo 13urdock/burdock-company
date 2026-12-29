@@ -38,12 +38,20 @@ export class DiscordEventDispatcher implements OnApplicationBootstrap {
 
   private async dispatch(event: AgentEvent, dropped: number) {
     const agents = this.registry.subscribers(event.topic);
-    const note = dropped > 0 ? `(직전 1시간 동안 같은 종류 알림 ${dropped}건은 생략했어)\n` : '';
+    const note =
+      dropped > 0
+        ? `(직전 1시간 동안 같은 종류 알림 ${dropped}건은 생략했어)\n`
+        : '';
 
     if (agents.length === 0) {
       if (event.topic.startsWith('system.')) {
-        const ch = new DiscordPushChannel(this.gateway.client, pushChannelIdFor(null, this.topicIds));
-        await ch.send(`${note}⚠️ ${event.topic}\n\`\`\`json\n${JSON.stringify(event.payload, null, 2)}\n\`\`\``);
+        const ch = new DiscordPushChannel(
+          this.gateway.client,
+          pushChannelIdFor(null, this.topicIds),
+        );
+        await ch.send(
+          `${note}⚠️ ${event.topic}\n\`\`\`json\n${JSON.stringify(event.payload, null, 2)}\n\`\`\``,
+        );
       } else {
         this.logger.warn(`구독한 봇 없음: ${event.topic} (이벤트는 버려짐)`);
       }
@@ -51,7 +59,10 @@ export class DiscordEventDispatcher implements OnApplicationBootstrap {
     }
 
     for (const agent of agents) {
-      const channel = new DiscordPushChannel(this.gateway.client, pushChannelIdFor(agent, this.topicIds));
+      const channel = new DiscordPushChannel(
+        this.gateway.client,
+        pushChannelIdFor(agent, this.topicIds),
+      );
       if (note) await channel.send(note.trim()).catch(() => undefined);
       const ctx: AgentContext<EventInput> = {
         userId: 'event',
@@ -62,9 +73,11 @@ export class DiscordEventDispatcher implements OnApplicationBootstrap {
         log: (m) => this.logger.log(`[${agent.id}] ${m}`),
       };
       // Runner 가 예외를 격리하고 AgentRun 에 기록한다. 한 봇이 실패해도 다음 봇은 돈다
-      await this.runner.run(agent, ctx, `event:${event.topic}`).catch((e: any) =>
-        this.logger.error(`${agent.id} 이벤트 실행 실패: ${e?.message ?? e}`),
-      );
+      await this.runner
+        .run(agent, ctx, `event:${event.topic}`)
+        .catch((e: any) =>
+          this.logger.error(`${agent.id} 이벤트 실행 실패: ${e?.message ?? e}`),
+        );
     }
   }
 }

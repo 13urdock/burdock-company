@@ -7,7 +7,11 @@ import {
 import { schedule, validate, ScheduledTask } from 'node-cron';
 import { AgentRegistry } from '../../core/agent/agent.registry';
 import { AgentRunner } from '../../core/agent/agent.runner';
-import { Agent, AgentContext, ScheduleTrigger } from '../../core/agent/agent.types';
+import {
+  Agent,
+  AgentContext,
+  ScheduleTrigger,
+} from '../../core/agent/agent.types';
 import { DiscordPushChannel } from '../../core/channel/discord-push.channel';
 import { getDay } from '../../core/time/day-boundary';
 import { loadTopicChannelIds } from '../../core/router/topic-channels';
@@ -27,7 +31,9 @@ export interface ScheduleInput {
  * Discord 로그인이 끝난 뒤에 시작한다 (그 전엔 보낼 채널이 없음).
  */
 @Injectable()
-export class DiscordScheduler implements OnApplicationBootstrap, OnModuleDestroy {
+export class DiscordScheduler
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
   private readonly logger = new Logger('Scheduler');
   private readonly tasks: ScheduledTask[] = [];
   private readonly topicIds = loadTopicChannelIds();
@@ -56,7 +62,9 @@ export class DiscordScheduler implements OnApplicationBootstrap, OnModuleDestroy
   private start() {
     for (const { agent, trigger } of this.registry.schedules()) {
       if (!validate(trigger.cron)) {
-        this.logger.error(`${agent.id}: 잘못된 cron "${trigger.cron}" → 건너뜀`);
+        this.logger.error(
+          `${agent.id}: 잘못된 cron "${trigger.cron}" → 건너뜀`,
+        );
         continue;
       }
       // noOverlap: 앞 실행이 안 끝났으면 이번 회차는 건너뛴다 (LLM 이 느릴 때 겹치지 않게)
@@ -67,7 +75,9 @@ export class DiscordScheduler implements OnApplicationBootstrap, OnModuleDestroy
           name: `${agent.id}:${trigger.label ?? trigger.cron}`,
         }),
       );
-      this.logger.log(`  - ${agent.id}: ${trigger.cron} (${this.timezone})${trigger.label ? ` ${trigger.label}` : ''}`);
+      this.logger.log(
+        `  - ${agent.id}: ${trigger.cron} (${this.timezone})${trigger.label ? ` ${trigger.label}` : ''}`,
+      );
     }
     this.logger.log(`스케줄 ${this.tasks.length}개 시작`);
   }

@@ -23,25 +23,51 @@ describe('selectChanges', () => {
         page({ id: 'writing', lastEditedTime: '2026-12-17T10:06:00.000Z' }),
         page({ id: 'old', lastEditedTime: '2026-12-17T09:50:00.000Z' }),
       ],
-      'DAILY', cursor, cutoff, 'bot',
+      'DAILY',
+      cursor,
+      cutoff,
+      'bot',
     );
     expect(r.map((c) => c.pageId)).toEqual(['p1']);
     expect(r[0]).toMatchObject({ kind: 'edited', db: 'DAILY' });
   });
   it('분 단위 내림 때문에 cursor 1분 전 수정도 잡는다', () => {
-    const r = selectChanges([page({ lastEditedTime: '2026-12-17T09:55:00.000Z' })], 'D', cursor, cutoff, 'bot');
+    const r = selectChanges(
+      [page({ lastEditedTime: '2026-12-17T09:55:00.000Z' })],
+      'D',
+      cursor,
+      cutoff,
+      'bot',
+    );
     expect(r).toHaveLength(1);
   });
   it('cursor 이후 생성이면 created', () => {
-    const r = selectChanges([page({ createdTime: '2026-12-17T09:58:00.000Z' })], 'D', cursor, cutoff, 'bot');
+    const r = selectChanges(
+      [page({ createdTime: '2026-12-17T09:58:00.000Z' })],
+      'D',
+      cursor,
+      cutoff,
+      'bot',
+    );
     expect(r[0].kind).toBe('created');
   });
 });
 
 describe('watchTargets', () => {
   it('NOTION_WATCH 가 있으면 그것만, 없으면 값 있는 NOTION_DB_* 전부', () => {
-    const env = { NOTION_DB_DAILY: 'a', NOTION_DB_RESEARCH_AI: 'b', NOTION_DB_EMPTY: '' } as any;
-    expect(watchTargets(env).map((t) => t.label)).toEqual(['DAILY', 'RESEARCH_AI']);
-    expect(watchTargets({ ...env, NOTION_WATCH: 'NOTION_DB_DAILY' }).map((t) => t.label)).toEqual(['DAILY']);
+    const env = {
+      NOTION_DB_DAILY: 'a',
+      NOTION_DB_RESEARCH_AI: 'b',
+      NOTION_DB_EMPTY: '',
+    } as any;
+    expect(watchTargets(env).map((t) => t.label)).toEqual([
+      'DAILY',
+      'RESEARCH_AI',
+    ]);
+    expect(
+      watchTargets({ ...env, NOTION_WATCH: 'NOTION_DB_DAILY' }).map(
+        (t) => t.label,
+      ),
+    ).toEqual(['DAILY']);
   });
 });

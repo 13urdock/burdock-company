@@ -64,7 +64,8 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
     // 회고 봇이 이 채널에서 대답을 기다리는 중이면, 명령어가 아닌 글은 메모가 아니라 "대화"로 저장 (F-3)
     if (
       !this.registry.matchCommand(message.content) &&
-      this.conversations.get(message.author.id, message.channelId) === 'reflection'
+      this.conversations.get(message.author.id, message.channelId) ===
+        'reflection'
     ) {
       const content = message.content.trim();
       if (!content) return;
@@ -77,8 +78,15 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
 
     // 다른 봇(회고 수정 등)이 이 채널에서 텍스트 대답을 기다리는 중이면, 그 봇이 직접 받는다.
     // 여기서 메모로 저장하거나 라우터로 보내면 대답이 두 번 처리된다.
-    const waiting = this.conversations.get(message.author.id, message.channelId);
-    if (waiting && waiting !== 'reflection' && !this.registry.matchCommand(message.content))
+    const waiting = this.conversations.get(
+      message.author.id,
+      message.channelId,
+    );
+    if (
+      waiting &&
+      waiting !== 'reflection' &&
+      !this.registry.matchCommand(message.content)
+    )
       return;
 
     if (this.router.isMain(message.channelId))
@@ -116,5 +124,7 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
  */
 export function isUserText(message: Message): boolean {
   if (message.author.bot || message.system) return false;
-  return message.type === MessageType.Default || message.type === MessageType.Reply;
+  return (
+    message.type === MessageType.Default || message.type === MessageType.Reply
+  );
 }

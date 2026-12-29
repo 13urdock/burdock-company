@@ -61,10 +61,16 @@ export function collectRuns(rows: RunRow[]): Material {
         question: String(d.question ?? ''),
         title: String(d.title ?? ''),
         restatement: String(d.restatement ?? ''),
-        subQuestions: Array.isArray(d.subQuestions) ? d.subQuestions.map(String) : [],
+        subQuestions: Array.isArray(d.subQuestions)
+          ? d.subQuestions.map(String)
+          : [],
         summary: String(d.summary),
         sources: Array.isArray(d.sources)
-          ? d.sources.map((s: any) => ({ n: Number(s.n), title: String(s.title ?? s.url), url: String(s.url) }))
+          ? d.sources.map((s: any) => ({
+              n: Number(s.n),
+              title: String(s.title ?? s.url),
+              url: String(s.url),
+            }))
           : [],
       });
     } else if (r.agentId === 'coding' && d?.branch) {
@@ -80,14 +86,21 @@ export function collectRuns(rows: RunRow[]): Material {
         diffstat: String(d.diffstat ?? '').slice(-1500),
       });
     } else if (r.agentId !== 'learning' && r.agentId !== 'chat') {
-      m.otherRuns.push(`${r.agentId}: ${r.ok ? 'ok' : 'fail'} — ${r.summary}${r.error ? ` (${r.error.slice(0, 120)})` : ''}`);
+      m.otherRuns.push(
+        `${r.agentId}: ${r.ok ? 'ok' : 'fail'} — ${r.summary}${r.error ? ` (${r.error.slice(0, 120)})` : ''}`,
+      );
     }
   }
   return m;
 }
 
 export function isEmpty(m: Material, gitLog: string): boolean {
-  return !m.research.length && !m.coding.length && !m.otherRuns.length && !gitLog.trim();
+  return (
+    !m.research.length &&
+    !m.coding.length &&
+    !m.otherRuns.length &&
+    !gitLog.trim()
+  );
 }
 
 /** LLM 입력. 커밋 로그는 길면 뒤를 자른다 */
@@ -104,9 +117,12 @@ export function formatMaterial(m: Material, gitLog: string): string {
       `<리서치 n="${r.n}">\n원문_요청: ${r.question}\n정리된_요청: ${r.restatement}\n하위_질문: ${r.subQuestions.join(' / ')}\n` +
         `요약:\n${r.summary}\n출처_수: ${r.sources.length}\n</리서치>`,
     );
-  if (m.otherRuns.length) parts.push(`<기타_봇_실행>\n${m.otherRuns.join('\n')}\n</기타_봇_실행>`);
+  if (m.otherRuns.length)
+    parts.push(`<기타_봇_실행>\n${m.otherRuns.join('\n')}\n</기타_봇_실행>`);
   if (gitLog.trim())
-    parts.push(`<git_커밋 설명="봇 밖(Claude Code 세션 등)에서 한 작업 포함. 커밋 메시지와 변경 파일뿐, 디버깅 과정은 없음">\n${gitLog.slice(0, 20000)}\n</git_커밋>`);
+    parts.push(
+      `<git_커밋 설명="봇 밖(Claude Code 세션 등)에서 한 작업 포함. 커밋 메시지와 변경 파일뿐, 디버깅 과정은 없음">\n${gitLog.slice(0, 20000)}\n</git_커밋>`,
+    );
   return parts.join('\n\n');
 }
 
@@ -118,7 +134,9 @@ export function formatSources(m: Material): string {
     ...m.research.map(
       (r) =>
         `__리서치 ${r.n}. ${r.title}__\n` +
-        (r.sources.length ? r.sources.map((s) => `[${s.n}] ${s.title} — <${s.url}>`).join('\n') : '(인용된 출처 없음)'),
+        (r.sources.length
+          ? r.sources.map((s) => `[${s.n}] ${s.title} — <${s.url}>`).join('\n')
+          : '(인용된 출처 없음)'),
     ),
   ].join('\n');
 }

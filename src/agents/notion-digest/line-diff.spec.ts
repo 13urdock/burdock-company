@@ -2,7 +2,10 @@ import { clip, lineDiff } from './line-diff';
 
 describe('lineDiff', () => {
   it('추가·삭제 줄을 고르고 순서 이동·빈 줄은 무시', () => {
-    expect(lineDiff(['a', 'b', '', 'c'], ['c', 'a', 'd'])).toEqual({ added: ['d'], removed: ['b'] });
+    expect(lineDiff(['a', 'b', '', 'c'], ['c', 'a', 'd'])).toEqual({
+      added: ['d'],
+      removed: ['b'],
+    });
   });
   it('같은 줄은 개수로 센다', () => {
     expect(lineDiff(['a'], ['a', 'a'])).toEqual({ added: ['a'], removed: [] });

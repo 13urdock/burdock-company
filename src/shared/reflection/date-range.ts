@@ -121,25 +121,41 @@ function findRelative(t: string, today: string): DateRange | null {
 
   if ((m = /(?:최근|지난)\s*(\d{1,3})\s*일/.exec(t))) {
     const n = Number(m[1]);
-    if (n >= 1) return { from: addDays(today, -(n - 1)), to: today, label: `최근 ${n}일` };
+    if (n >= 1)
+      return {
+        from: addDays(today, -(n - 1)),
+        to: today,
+        label: `최근 ${n}일`,
+      };
   }
-  if ((m = /(\d{1,3})\s*일\s*전/.exec(t))) return single(addDays(today, -Number(m[1])), `${m[1]}일 전`);
+  if ((m = /(\d{1,3})\s*일\s*전/.exec(t)))
+    return single(addDays(today, -Number(m[1])), `${m[1]}일 전`);
   if (/오늘/.test(t)) return single(today, '오늘');
   if (/엊그제|그저께|그제/.test(t)) return single(addDays(today, -2), '그저께');
   if (/어제/.test(t)) return single(addDays(today, -1), '어제');
 
   const monday = addDays(today, -((weekday(today) + 6) % 7)); // 월요일 시작
   if (/(?:지난|저번)\s*주/.test(t))
-    return { from: addDays(monday, -7), to: addDays(monday, -1), label: '지난주' };
-  if (/이번\s*주|금주/.test(t)) return { from: monday, to: today, label: '이번 주' };
+    return {
+      from: addDays(monday, -7),
+      to: addDays(monday, -1),
+      label: '지난주',
+    };
+  if (/이번\s*주|금주/.test(t))
+    return { from: monday, to: today, label: '이번 주' };
 
   const y = Number(today.slice(0, 4));
   const mo = Number(today.slice(5, 7));
   if (/(?:지난|저번)\s*달/.test(t)) {
     const [py, pm] = mo === 1 ? [y - 1, 12] : [y, mo - 1];
-    return { from: ymd(py, pm, 1), to: ymd(py, pm, lastDayOfMonth(py, pm)), label: '지난달' };
+    return {
+      from: ymd(py, pm, 1),
+      to: ymd(py, pm, lastDayOfMonth(py, pm)),
+      label: '지난달',
+    };
   }
-  if (/이번\s*달|이달/.test(t)) return { from: ymd(y, mo, 1), to: today, label: '이번 달' };
+  if (/이번\s*달|이달/.test(t))
+    return { from: ymd(y, mo, 1), to: today, label: '이번 달' };
 
   // "11월" (일 없이) → 그 달 전체. 아직 안 온 달이면 작년
   if ((m = /(?<!\d)(\d{1,2})\s*월(?!\s*\d)/.exec(t))) {
@@ -147,7 +163,11 @@ function findRelative(t: string, today: string): DateRange | null {
     if (month >= 1 && month <= 12) {
       const year = ymd(y, month, 1) <= today ? y : y - 1;
       const end = ymd(year, month, lastDayOfMonth(year, month));
-      return { from: ymd(year, month, 1), to: end < today ? end : today, label: `${year}년 ${month}월` };
+      return {
+        from: ymd(year, month, 1),
+        to: end < today ? end : today,
+        label: `${year}년 ${month}월`,
+      };
     }
   }
   return null;
@@ -169,7 +189,11 @@ export function parseDateRange(text: string, today: string): DateRange | null {
   }
   if (dates.length === 1) {
     if (/부터|이후/.test(t))
-      return { from: dates[0], to: today, label: `${shortLabel(dates[0])} ~ 오늘` };
+      return {
+        from: dates[0],
+        to: today,
+        label: `${shortLabel(dates[0])} ~ 오늘`,
+      };
     return single(dates[0]);
   }
   return findRelative(t, today);
@@ -191,17 +215,27 @@ export function hasNoDateHint(text: string): boolean {
 }
 
 export function defaultRange(today: string): DateRange {
-  return { from: addDays(today, -(DEFAULT_DAYS - 1)), to: today, label: `최근 ${DEFAULT_DAYS}일` };
+  return {
+    from: addDays(today, -(DEFAULT_DAYS - 1)),
+    to: today,
+    label: `최근 ${DEFAULT_DAYS}일`,
+  };
 }
 
 /** 범위가 쓸 수 있는지. 문제가 있으면 사람이 읽을 이유, 없으면 null. 미래는 오늘까지로 자른다 */
-export function checkRange(r: DateRange, today: string): { range: DateRange } | { error: string } {
-  if (r.from > r.to) return { error: `시작(${r.from})이 끝(${r.to})보다 늦어.` };
+export function checkRange(
+  r: DateRange,
+  today: string,
+): { range: DateRange } | { error: string } {
+  if (r.from > r.to)
+    return { error: `시작(${r.from})이 끝(${r.to})보다 늦어.` };
   if (r.from > today) return { error: `${r.from} 은 아직 안 온 날이야.` };
   const to = r.to > today ? today : r.to;
   const days = daysBetween(r.from, to) + 1;
   if (days > MAX_RANGE_DAYS)
-    return { error: `${days}일은 너무 길어. 한 번에 ${MAX_RANGE_DAYS}일까지만 볼 수 있어.` };
+    return {
+      error: `${days}일은 너무 길어. 한 번에 ${MAX_RANGE_DAYS}일까지만 볼 수 있어.`,
+    };
   return { range: { ...r, to } };
 }
 

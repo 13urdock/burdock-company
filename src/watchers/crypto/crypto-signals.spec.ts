@@ -1,4 +1,11 @@
-import { Candle, closedCandles, detectSignals, rsi, zoneOf, DEFAULT_SIGNAL_OPTIONS } from './crypto-signals';
+import {
+  Candle,
+  closedCandles,
+  detectSignals,
+  rsi,
+  zoneOf,
+  DEFAULT_SIGNAL_OPTIONS,
+} from './crypto-signals';
 
 const H = 3600_000;
 function candles(closes: number[], start = 0): Candle[] {
@@ -16,7 +23,10 @@ describe('rsi', () => {
   });
   it('technicalindicators 라이브러리(RSI.calculate)와 같은 값', () => {
     // 기대값은 technicalindicators@3.1.0 으로 계산한 결과 (소수 2자리 반올림)
-    const closes = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.1, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28];
+    const closes = [
+      44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.1, 45.42, 45.84, 46.08,
+      45.89, 46.03, 45.61, 46.28, 46.28,
+    ];
     expect(rsi(closes, 14)!).toBeCloseTo(70.46, 2);
     const wave: number[] = [];
     let x = 100;
@@ -46,11 +56,20 @@ describe('detectSignals', () => {
   });
   it('중립 → 과매수로 바뀌는 순간에만 알린다', () => {
     const o = { ...DEFAULT_SIGNAL_OPTIONS, movePct: 1000 };
-    expect(detectSignals('X', candles(rising), 'neutral', 'd', o).signals.map((s) => s.kind)).toEqual(['overbought']);
-    expect(detectSignals('X', candles(rising), 'overbought', 'd', o).signals).toEqual([]);
+    expect(
+      detectSignals('X', candles(rising), 'neutral', 'd', o).signals.map(
+        (s) => s.kind,
+      ),
+    ).toEqual(['overbought']);
+    expect(
+      detectSignals('X', candles(rising), 'overbought', 'd', o).signals,
+    ).toEqual([]);
   });
   it('24시간 변화율·고저를 계산한다', () => {
-    const closes = [...Array.from({ length: 40 }, () => 100), ...Array.from({ length: 24 }, () => 90)];
+    const closes = [
+      ...Array.from({ length: 40 }, () => 100),
+      ...Array.from({ length: 24 }, () => 90),
+    ];
     const r = detectSignals('X', candles(closes), 'neutral', 'd');
     const plunge = r.signals.find((s) => s.kind === 'plunge')!;
     expect(plunge.change24h).toBe(-10);

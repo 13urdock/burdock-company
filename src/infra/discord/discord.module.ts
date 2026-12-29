@@ -9,7 +9,13 @@ import { RouterModule } from '../../core/router/router.module';
 import { StateModule } from '../../core/state/state.module';
 
 @Module({
-  imports: [EntriesModule, AgentsModule, RouterModule, StateModule, EventsModule],
+  imports: [
+    EntriesModule,
+    AgentsModule,
+    RouterModule,
+    StateModule,
+    EventsModule,
+  ],
   providers: [DiscordGateway, DiscordScheduler, DiscordEventDispatcher],
   exports: [DiscordGateway],
 })

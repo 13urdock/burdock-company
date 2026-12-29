@@ -59,14 +59,24 @@ export class WatcherService implements OnModuleDestroy {
     const drafts = await w.poll(this.context(w));
     let sent = 0;
     for (const d of drafts) {
-      if (await this.bus.publish({ ...d, source: `watcher:${w.id}`, at: new Date() })) sent++;
+      if (
+        await this.bus.publish({
+          ...d,
+          source: `watcher:${w.id}`,
+          at: new Date(),
+        })
+      )
+        sent++;
     }
     return sent;
   }
 
   private schedule(w: Watcher, delayMs: number) {
     if (this.stopped) return;
-    this.timers.set(w.id, setTimeout(() => void this.tick(w), delayMs));
+    this.timers.set(
+      w.id,
+      setTimeout(() => void this.tick(w), delayMs),
+    );
   }
 
   private async tick(w: Watcher) {
@@ -77,14 +87,24 @@ export class WatcherService implements OnModuleDestroy {
     } catch (e: any) {
       const n = (this.failures.get(w.id) ?? 0) + 1;
       this.failures.set(w.id, n);
-      const wait = backoffMs(w.intervalMs, n, Math.max(MAX_BACKOFF_MS, w.intervalMs));
-      this.logger.error(`${w.id} 실패 ${n}회째: ${e?.message ?? e} → ${Math.round(wait / 1000)}초 뒤 재시도`);
+      const wait = backoffMs(
+        w.intervalMs,
+        n,
+        Math.max(MAX_BACKOFF_MS, w.intervalMs),
+      );
+      this.logger.error(
+        `${w.id} 실패 ${n}회째: ${e?.message ?? e} → ${Math.round(wait / 1000)}초 뒤 재시도`,
+      );
       if (n === ALERT_AFTER_FAILURES) {
         await this.bus
           .publish({
             topic: 'system.watcher-failed',
             key: `${w.id}:${new Date().toISOString().slice(0, 13)}`,
-            payload: { watcher: w.id, failures: n, error: String(e?.message ?? e) },
+            payload: {
+              watcher: w.id,
+              failures: n,
+              error: String(e?.message ?? e),
+            },
             source: 'watcher-service',
             at: new Date(),
           })

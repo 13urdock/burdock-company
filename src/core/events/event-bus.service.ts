@@ -3,7 +3,10 @@ import { AgentStateService } from '../state/agent-state.service';
 import { AgentEvent } from './event.types';
 import { DedupeWindow, TopicRateLimiter } from './event-filters';
 
-export type EventListener = (event: AgentEvent, droppedBefore: number) => Promise<void> | void;
+export type EventListener = (
+  event: AgentEvent,
+  droppedBefore: number,
+) => Promise<void> | void;
 
 const RATE_WINDOW_MS = 3600_000; // 1시간
 const STATE_ID = 'event-bus';
@@ -48,7 +51,9 @@ export class EventBus {
       return false;
     }
     const dropped = this.limiter.takeDropped(event.topic);
-    this.logger.log(`이벤트 ${event.topic} ${event.key} (from ${event.source})`);
+    this.logger.log(
+      `이벤트 ${event.topic} ${event.key} (from ${event.source})`,
+    );
     for (const fn of this.listeners) {
       try {
         await fn(event, dropped);
@@ -64,13 +69,22 @@ export class EventBus {
     this.restored ??= this.state
       .get<[string, number][]>(STATE_ID, STATE_USER, STATE_KEY)
       .then((rows) => this.dedupe.restore(rows ?? [], Date.now()))
-      .catch((e) => this.logger.warn(`중복 기록 복원 실패(빈 상태로 시작): ${e?.message ?? e}`));
+      .catch((e) =>
+        this.logger.warn(
+          `중복 기록 복원 실패(빈 상태로 시작): ${e?.message ?? e}`,
+        ),
+      );
     return this.restored;
   }
 
   private async persist() {
     try {
-      await this.state.set(STATE_ID, STATE_USER, STATE_KEY, this.dedupe.snapshot());
+      await this.state.set(
+        STATE_ID,
+        STATE_USER,
+        STATE_KEY,
+        this.dedupe.snapshot(),
+      );
     } catch (e: any) {
       // 저장 실패는 알림을 막지 않는다. 최악의 경우 재시작 후 같은 알림이 한 번 더 온다
       this.logger.warn(`중복 기록 저장 실패: ${e?.message ?? e}`);

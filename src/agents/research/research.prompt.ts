@@ -48,11 +48,14 @@ export interface Restated {
 
 export function validateRestated(v: unknown): Restated {
   const o = (v ?? {}) as Record<string, unknown>;
-  if (typeof o.title !== 'string' || !o.title.trim()) throw new Error('title 없음');
+  if (typeof o.title !== 'string' || !o.title.trim())
+    throw new Error('title 없음');
   if (typeof o.restatement !== 'string' || !o.restatement.trim())
     throw new Error('restatement 없음');
   const subs = Array.isArray(o.subQuestions)
-    ? o.subQuestions.filter((q): q is string => typeof q === 'string' && !!q.trim())
+    ? o.subQuestions.filter(
+        (q): q is string => typeof q === 'string' && !!q.trim(),
+      )
     : [];
   if (subs.length === 0) throw new Error('subQuestions 없음');
   return {

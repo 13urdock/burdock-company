@@ -61,9 +61,13 @@ export const NOTION_DBS: { [K in NotionDbKey]: DbDef<NotionDbProps[K]> } = {
   research: {
     envVar: 'NOTION_DB_RESEARCH',
     build: (p) => ({
-      [RESEARCH.title]: { title: [{ text: { content: p.title.slice(0, 200) } }] },
+      [RESEARCH.title]: {
+        title: [{ text: { content: p.title.slice(0, 200) } }],
+      },
       [RESEARCH.date]: { date: { start: p.date } },
-      [RESEARCH.question]: { rich_text: [{ text: { content: p.question.slice(0, 2000) } }] },
+      [RESEARCH.question]: {
+        rich_text: [{ text: { content: p.question.slice(0, 2000) } }],
+      },
     }),
   },
 };
@@ -75,7 +79,10 @@ export function buildResearchBlocks(r: {
   summary: string;
   sources: { n: number; title: string; url: string }[];
 }): any[] {
-  const blocks: any[] = [heading('heading_2', '요청 정리'), ...paragraphs(r.restatement)];
+  const blocks: any[] = [
+    heading('heading_2', '요청 정리'),
+    ...paragraphs(r.restatement),
+  ];
   for (const q of r.subQuestions) blocks.push(bullet(q));
   blocks.push(heading('heading_2', '요약'), ...paragraphs(r.summary));
   blocks.push(heading('heading_2', `출처 (${r.sources.length})`));
@@ -86,7 +93,13 @@ export function buildResearchBlocks(r: {
       numbered_list_item: {
         rich_text: [
           { type: 'text', text: { content: `[${src.n}] ` } },
-          { type: 'text', text: { content: (src.title || src.url).slice(0, 1900), link: { url: src.url } } },
+          {
+            type: 'text',
+            text: {
+              content: (src.title || src.url).slice(0, 1900),
+              link: { url: src.url },
+            },
+          },
         ],
       },
     });
@@ -101,7 +114,8 @@ function paragraphs(content: string): any[] {
     .filter(Boolean)
     .flatMap((x) => {
       const out: any[] = [];
-      for (let i = 0; i < x.length; i += 2000) out.push(paragraph(x.slice(i, i + 2000)));
+      for (let i = 0; i < x.length; i += 2000)
+        out.push(paragraph(x.slice(i, i + 2000)));
       return out;
     });
 }
@@ -223,7 +237,10 @@ export function blocksToLines(blocks: any[]): string[] {
   for (const b of blocks) {
     const rt = b?.[b?.type]?.rich_text;
     if (!Array.isArray(rt)) continue;
-    const text = rt.map((t: any) => t?.plain_text ?? '').join('').trim();
+    const text = rt
+      .map((t: any) => t?.plain_text ?? '')
+      .join('')
+      .trim();
     if (!text) continue;
     if (b.type.startsWith('heading_') && labels.has(text)) continue;
     lines.push(text);
@@ -246,20 +263,37 @@ export interface DailyItemBody {
  */
 export function parseItemBlocks(blocks: any[]): DailyItemBody {
   const labels = new Set(Object.values(DAILY_TEMPLATE.labels));
-  const out: Record<keyof DailyItemBody, string[]> = { text: [], situation: [], action: [] };
+  const out: Record<keyof DailyItemBody, string[]> = {
+    text: [],
+    situation: [],
+    action: [],
+  };
   let zone: keyof DailyItemBody = 'text';
   for (const b of blocks) {
     const rt = b?.[b?.type]?.rich_text;
     if (!Array.isArray(rt)) continue;
-    const line = rt.map((t: any) => t?.plain_text ?? '').join('').trim();
+    const line = rt
+      .map((t: any) => t?.plain_text ?? '')
+      .join('')
+      .trim();
     if (!line) continue;
     if (b.type.startsWith('heading_') && labels.has(line)) continue;
-    if (line === DAILY_TEMPLATE.situation) { zone = 'situation'; continue; }
-    if (line === DAILY_TEMPLATE.action) { zone = 'action'; continue; }
+    if (line === DAILY_TEMPLATE.situation) {
+      zone = 'situation';
+      continue;
+    }
+    if (line === DAILY_TEMPLATE.action) {
+      zone = 'action';
+      continue;
+    }
     out[zone].push(line);
   }
   const text = out.text.join('\n').replace(/\s+#\S+(?:\s+#\S+)*\s*$/, '');
-  return { text, situation: out.situation.join('\n'), action: out.action.join('\n') };
+  return {
+    text,
+    situation: out.situation.join('\n'),
+    action: out.action.join('\n'),
+  };
 }
 
 /** Notion 분류 값 목록 (keep / learned / problem) */

@@ -44,7 +44,8 @@ export class NotionService {
       children: children.slice(0, 100) as any,
     });
     // 블록이 100개를 넘으면 나머지는 append 로 (API 1회 100개 제한)
-    if (children.length > 100) await this.appendBlocks(page.id, children.slice(100));
+    if (children.length > 100)
+      await this.appendBlocks(page.id, children.slice(100));
     return page.id;
   }
 
@@ -83,7 +84,8 @@ export class NotionService {
         start_cursor: cursor,
       });
       for (const r of res.results ?? [])
-        if (r?.object === 'page' && 'properties' in r) pages.push(parseDailyPage(r));
+        if (r?.object === 'page' && 'properties' in r)
+          pages.push(parseDailyPage(r));
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
     } while (cursor && pages.length < MAX_QUERY_PAGES);
     return pages;
@@ -108,7 +110,9 @@ export class NotionService {
     });
     const blocks: any[] = res.results ?? [];
     if (res.has_more)
-      throw new Error('본문 블록이 100개를 넘어서 안전하게 수정할 수 없어. Notion 에서 직접 고쳐줘.');
+      throw new Error(
+        '본문 블록이 100개를 넘어서 안전하게 수정할 수 없어. Notion 에서 직접 고쳐줘.',
+      );
     return { body: parseItemBlocks(blocks), blockIds: blocks.map((b) => b.id) };
   }
 
@@ -125,13 +129,21 @@ export class NotionService {
     props: DailyReflectionPage,
     body: DailyItemBody,
   ): Promise<void> {
-    const blocks = buildItemBlocks({ category: props.category, tags: props.tags, ...body });
+    const blocks = buildItemBlocks({
+      category: props.category,
+      tags: props.tags,
+      ...body,
+    });
     await this.stage('1/3 새 본문 추가 (아무것도 안 바뀜)', () =>
       this.appendBlocks(pageId, blocks),
     );
-    await this.stage('2/3 옛 본문 삭제 (새 본문 위에 옛 본문이 남아 있음, Notion 에서 지워줘)', async () => {
-      for (const id of oldBlockIds) await this.notion.blocks.delete({ block_id: id });
-    });
+    await this.stage(
+      '2/3 옛 본문 삭제 (새 본문 위에 옛 본문이 남아 있음, Notion 에서 지워줘)',
+      async () => {
+        for (const id of oldBlockIds)
+          await this.notion.blocks.delete({ block_id: id });
+      },
+    );
     await this.stage('3/3 제목·분류·태그 갱신 (본문만 바뀜)', () =>
       this.notion.pages.update({
         page_id: pageId,
@@ -160,7 +172,10 @@ export class NotionService {
     return this.dataSourceOfDatabase(databaseId, envVar);
   }
 
-  private async dataSourceOfDatabase(databaseId: string, label: string): Promise<string> {
+  private async dataSourceOfDatabase(
+    databaseId: string,
+    label: string,
+  ): Promise<string> {
     const cached = this.dataSourceIds.get(databaseId);
     if (cached) return cached;
 
@@ -189,11 +204,18 @@ export class NotionService {
    * databaseId 의 DB 에서 sinceIso 이후 수정된 페이지들 (오래된 순, 최대 100개).
    * Notion 의 last_edited_time 은 분 단위로 내림된 값이라, 호출 쪽이 1분 여유를 두고 부른다.
    */
-  async editedSince(databaseId: string, label: string, sinceIso: string): Promise<WatchedPage[]> {
+  async editedSince(
+    databaseId: string,
+    label: string,
+    sinceIso: string,
+  ): Promise<WatchedPage[]> {
     const dataSourceId = await this.dataSourceOfDatabase(databaseId, label);
     const res: any = await this.notion.dataSources.query({
       data_source_id: dataSourceId,
-      filter: { timestamp: 'last_edited_time', last_edited_time: { on_or_after: sinceIso } } as any,
+      filter: {
+        timestamp: 'last_edited_time',
+        last_edited_time: { on_or_after: sinceIso },
+      } as any,
       sorts: [{ timestamp: 'last_edited_time', direction: 'ascending' }] as any,
       page_size: 100,
     });
@@ -221,6 +243,13 @@ export interface WatchedPage {
 
 /** 어떤 DB 든 type 이 title 인 속성이 제목 */
 function titleOf(props: Record<string, any> | undefined): string {
-  const t = Object.values(props ?? {}).find((v: any) => v?.type === 'title') as any;
-  return (t?.title ?? []).map((r: any) => r.plain_text ?? '').join('').trim() || '(제목 없음)';
+  const t = Object.values(props ?? {}).find(
+    (v: any) => v?.type === 'title',
+  ) as any;
+  return (
+    (t?.title ?? [])
+      .map((r: any) => r.plain_text ?? '')
+      .join('')
+      .trim() || '(제목 없음)'
+  );
 }

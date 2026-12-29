@@ -48,7 +48,9 @@ export interface ResearchOutput extends Restated {
 export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
   readonly id = 'research';
   readonly name = '리서치';
-  readonly triggers: Trigger[] = [{ kind: 'command', name: '!리서치', argHint: '<알고 싶은 것>' }];
+  readonly triggers: Trigger[] = [
+    { kind: 'command', name: '!리서치', argHint: '<알고 싶은 것>' },
+  ];
   readonly needs: Capability[] = ['llm'];
   readonly route = RESEARCH_ROUTE;
 
@@ -57,20 +59,35 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
     private readonly notion: NotionService,
   ) {}
 
-  async run(ctx: AgentContext<CommandInput>): Promise<AgentResult<ResearchOutput>> {
+  async run(
+    ctx: AgentContext<CommandInput>,
+  ): Promise<AgentResult<ResearchOutput>> {
     const question = (ctx.input.text ?? ctx.input.args ?? '').trim();
     if (!question) {
-      await ctx.channel.send('뭘 조사할지 써줘. 예: `!리서치 ESP32 토양 수분 센서 정전식 vs 저항식 내구성`');
+      await ctx.channel.send(
+        '뭘 조사할지 써줘. 예: `!리서치 ESP32 토양 수분 센서 정전식 vs 저항식 내구성`',
+      );
       return { ok: false, summary: '질문 없음', error: 'BAD_INPUT' };
     }
 
     // 1) 요청 정리 — 실패하면 원문 그대로 진행 (정리는 있으면 좋은 것, 없어도 조사는 가능)
     let restated: Restated;
     try {
-      restated = await this.llm.completeJson(RESTATE_SYSTEM_PROMPT, question, validateRestated, 1, 800);
+      restated = await this.llm.completeJson(
+        RESTATE_SYSTEM_PROMPT,
+        question,
+        validateRestated,
+        1,
+        800,
+      );
     } catch (e: any) {
       ctx.log(`요청 정리 실패 → 원문으로 진행: ${e?.message ?? e}`);
-      restated = { title: question.slice(0, 30), restatement: question, subQuestions: [question], outOfScope: '' };
+      restated = {
+        title: question.slice(0, 30),
+        restatement: question,
+        subQuestions: [question],
+        outOfScope: '',
+      };
     }
     await ctx.channel.send(
       `🔎 **리서치 시작: ${restated.title}**\n${restated.restatement}\n` +
@@ -83,25 +100,41 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
     const res = await this.llm.withServerTools(
       buildResearchSystemPrompt(ctx.day.dateString),
       buildResearchUserMessage({ question, ...restated }),
-      [{ type: 'web_search_20260318', name: 'web_search', max_uses: MAX_SEARCHES }],
+      [
+        {
+          type: 'web_search_20260318',
+          name: 'web_search',
+          max_uses: MAX_SEARCHES,
+        },
+      ],
     );
-    if (res.stopReason === 'refusal') throw new Error('모델이 이 요청을 거절함 (stop_reason=refusal)');
+    if (res.stopReason === 'refusal')
+      throw new Error('모델이 이 요청을 거절함 (stop_reason=refusal)');
     const ex = extractResearch(res.content);
-    if (!ex.summary) throw new Error(`요약이 비어 있음 (stop_reason=${res.stopReason})`);
-    if (ex.searchErrors.length) ctx.log(`검색 오류 코드: ${ex.searchErrors.join(', ')}`);
-    const cut = res.stopReason === 'max_tokens' || res.stopReason === 'pause_turn';
+    if (!ex.summary)
+      throw new Error(`요약이 비어 있음 (stop_reason=${res.stopReason})`);
+    if (ex.searchErrors.length)
+      ctx.log(`검색 오류 코드: ${ex.searchErrors.join(', ')}`);
+    const cut =
+      res.stopReason === 'max_tokens' || res.stopReason === 'pause_turn';
 
     // 3) Discord
     await ctx.channel.send(
       [
         `📚 **${restated.title}**`,
         ex.summary,
-        cut ? '\n_⚠️ 응답이 길이 한도에서 잘렸어. 질문을 좁혀서 다시 해줘._' : '',
+        cut
+          ? '\n_⚠️ 응답이 길이 한도에서 잘렸어. 질문을 좁혀서 다시 해줘._'
+          : '',
         '',
         `**출처 (${ex.sources.length})**`,
         ...ex.sources.map((s) => `[${s.n}] ${s.title} — <${s.url}>`),
-        ex.sources.length === 0 ? '_인용된 출처가 없어. 이 요약은 근거가 약하니 그대로 믿지 마._' : '',
-        ex.seenOnly.length ? `_(검색에서 본 자료 ${ex.seenOnly.length}개는 인용 안 됨 — Notion 에는 안 남김)_` : '',
+        ex.sources.length === 0
+          ? '_인용된 출처가 없어. 이 요약은 근거가 약하니 그대로 믿지 마._'
+          : '',
+        ex.seenOnly.length
+          ? `_(검색에서 본 자료 ${ex.seenOnly.length}개는 인용 안 됨 — Notion 에는 안 남김)_`
+          : '',
         `_검색 ${res.usage.searches}회 · 토큰 in ${res.usage.input} / out ${res.usage.output}_`,
       ]
         .filter((l) => l !== '')
@@ -121,7 +154,11 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
       const pageId = await this.notion.createPage(
         'research',
         { title: restated.title, date: ctx.day.dateString, question },
-        buildResearchBlocks({ ...restated, summary: ex.summary, sources: ex.sources }),
+        buildResearchBlocks({
+          ...restated,
+          summary: ex.summary,
+          sources: ex.sources,
+        }),
       );
       await ctx.channel.send('Notion 리서치 DB 에 저장했어.');
       return {
@@ -132,7 +169,9 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
       };
     } catch (e: any) {
       const error = e?.message ?? String(e);
-      await ctx.channel.send(`Notion 저장 실패: ${error}\n(위 결과는 실행 기록에 남아 있어서 #학습 에서는 쓸 수 있어)`);
+      await ctx.channel.send(
+        `Notion 저장 실패: ${error}\n(위 결과는 실행 기록에 남아 있어서 #학습 에서는 쓸 수 있어)`,
+      );
       return {
         ok: false,
         summary: `리서치 완료, Notion 저장 실패: ${restated.title}`,

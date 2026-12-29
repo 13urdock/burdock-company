@@ -42,10 +42,12 @@ export class AgentRegistry {
           if (!t.sub || /\s/.test(t.sub) || t.sub.startsWith(SUB_PREFIX))
             throw new Error(`${a.id}: 하위 명령 이름이 이상함 "${t.sub}"`);
           const key = `${t.name} ${t.sub}`;
-          if (this.bySub.has(key)) throw new Error(`중복 하위 명령: ${t.name} ${SUB_PREFIX}${t.sub}`);
+          if (this.bySub.has(key))
+            throw new Error(`중복 하위 명령: ${t.name} ${SUB_PREFIX}${t.sub}`);
           this.bySub.set(key, a);
         } else {
-          if (this.byCommand.has(t.name)) throw new Error(`중복 명령어: ${t.name}`);
+          if (this.byCommand.has(t.name))
+            throw new Error(`중복 명령어: ${t.name}`);
           this.byCommand.set(t.name, a);
         }
       }
@@ -85,20 +87,34 @@ export class AgentRegistry {
         const sub = second.slice(SUB_PREFIX.length);
         const agent = this.bySub.get(`${head} ${sub}`);
         if (agent)
-          return { agent, command: `${head} ${SUB_PREFIX}${sub}`, args: rest.join(' ') };
-        return { agent: subHelpAgent(head, sub, subs), command: `${head} ${second}`, args: '' };
+          return {
+            agent,
+            command: `${head} ${SUB_PREFIX}${sub}`,
+            args: rest.join(' '),
+          };
+        return {
+          agent: subHelpAgent(head, sub, subs),
+          command: `${head} ${second}`,
+          args: '',
+        };
       }
     }
     const agent = this.byCommand.get(head);
     return agent
-      ? { agent, command: head, args: [second, ...rest].filter(Boolean).join(' ') }
+      ? {
+          agent,
+          command: head,
+          args: [second, ...rest].filter(Boolean).join(' '),
+        }
       : null;
   }
 
   /** topic 을 구독한 봇들 ({ kind: 'event', topic }). 'crypto.*' 처럼 끝이 .* 면 접두어 구독 */
   subscribers(topic: string): Agent<any, any>[] {
     return this.agents.filter((a) =>
-      a.triggers.some((t) => t.kind === 'event' && topicMatches(t.topic, topic)),
+      a.triggers.some(
+        (t) => t.kind === 'event' && topicMatches(t.topic, topic),
+      ),
     );
   }
 
@@ -124,7 +140,11 @@ function subHelpAgent(head: string, sub: string, subs: string[]): Agent {
       await ctx.channel.send(
         `${sub ? `\`${SUB_PREFIX}${sub}\` 는 없는 하위 명령이야. ` : ''}쓸 수 있는 것: \`${head}\` · ${list}`,
       );
-      return { ok: false, summary: `모르는 하위 명령 ${head} ${SUB_PREFIX}${sub}`, error: 'BAD_INPUT' };
+      return {
+        ok: false,
+        summary: `모르는 하위 명령 ${head} ${SUB_PREFIX}${sub}`,
+        error: 'BAD_INPUT',
+      };
     },
   };
 }

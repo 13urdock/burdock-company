@@ -1,7 +1,11 @@
 import { Message, SendableChannels } from 'discord.js';
 import { AskResult, AskSpec, Channel } from './channel.types';
 import { splitMessage } from './split-message';
-import { askChoice, askYesNo, ButtonTarget } from '../../infra/discord/confirm-buttons';
+import {
+  askChoice,
+  askYesNo,
+  ButtonTarget,
+} from '../../infra/discord/confirm-buttons';
 
 /**
  * 라우터용 대화형 채널. #메인 에서 받은 요청을 주제 채널(#회고 등)에서 진행한다.
@@ -51,7 +55,12 @@ export class DiscordTopicChannel implements Channel {
           : { status: 'answered', value: r };
       }
       case 'choice': {
-        const v = await askChoice(target, spec.question, spec.options, timeoutMs);
+        const v = await askChoice(
+          target,
+          spec.question,
+          spec.options,
+          timeoutMs,
+        );
         return v === null
           ? { status: 'timeout' }
           : { status: 'answered', value: v };

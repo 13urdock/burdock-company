@@ -16,7 +16,10 @@ describe('AgentRegistry 하위 명령', () => {
   ]);
 
   it('주 명령', () => {
-    expect(reg.matchCommand('!회고')).toMatchObject({ command: '!회고', args: '' });
+    expect(reg.matchCommand('!회고')).toMatchObject({
+      command: '!회고',
+      args: '',
+    });
     expect(reg.matchCommand('!회고')!.agent.id).toBe('reflection');
   });
   it('하위 명령 + 인자', () => {
@@ -30,7 +33,10 @@ describe('AgentRegistry 하위 명령', () => {
     expect(reg.subsOf('!회고').sort()).toEqual(['삭제', '조회']);
   });
   it('@ 없는 인자는 주 명령의 인자', () => {
-    expect(reg.matchCommand('!회고 조회')).toMatchObject({ command: '!회고', args: '조회' });
+    expect(reg.matchCommand('!회고 조회')).toMatchObject({
+      command: '!회고',
+      args: '조회',
+    });
   });
   it('명령어 아님', () => {
     expect(reg.matchCommand('오늘 좋았다')).toBeNull();

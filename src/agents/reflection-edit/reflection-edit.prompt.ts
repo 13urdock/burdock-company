@@ -22,7 +22,10 @@ export const EDIT_SYSTEM_PROMPT = `너는 Annie 의 회고 항목 편집기다. 
 JSON 만 출력한다. 코드펜스·설명 금지.
 {"title": "...", "category": "...", "tags": ["..."], "text": "...", "situation": "...", "action": "..."}`;
 
-export function buildEditUserMessage(item: EditableItem, instruction: string): string {
+export function buildEditUserMessage(
+  item: EditableItem,
+  instruction: string,
+): string {
   return `<항목>\n${JSON.stringify(item, null, 2)}\n</항목>\n\n<수정_지시>\n${instruction}\n</수정_지시>`;
 }
 
@@ -37,7 +40,12 @@ export function validateEditedItem(v: unknown): EditableItem {
   const item: EditableItem = {
     title: str('title'),
     category: str('category'),
-    tags: Array.isArray(o.tags) ? o.tags.filter((t): t is string => typeof t === 'string').map((t) => t.trim()).filter(Boolean) : [],
+    tags: Array.isArray(o.tags)
+      ? o.tags
+          .filter((t): t is string => typeof t === 'string')
+          .map((t) => t.trim())
+          .filter(Boolean)
+      : [],
     text: str('text'),
     situation: str('situation'),
     action: str('action'),
@@ -64,5 +72,8 @@ export function diffItems(before: EditableItem, after: EditableItem): string[] {
     Array.isArray(v) ? (v.length ? v.join(', ') : '(없음)') : v || '(없음)';
   return (Object.keys(FIELD_LABEL) as (keyof EditableItem)[])
     .filter((k) => show(before[k]) !== show(after[k]))
-    .map((k) => `**${FIELD_LABEL[k]}**\n> 전: ${show(before[k])}\n> 후: ${show(after[k])}`);
+    .map(
+      (k) =>
+        `**${FIELD_LABEL[k]}**\n> 전: ${show(before[k])}\n> 후: ${show(after[k])}`,
+    );
 }

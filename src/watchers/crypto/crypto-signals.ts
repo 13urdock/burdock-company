@@ -69,7 +69,11 @@ export function zoneOf(value: number, o: SignalOptions): RsiZone {
 }
 
 /** 아직 안 닫힌 마지막 봉은 뺀다 (값이 계속 바뀌어서 신호가 깜빡이지 않게) */
-export function closedCandles(candles: Candle[], timeframeMs: number, now: number): Candle[] {
+export function closedCandles(
+  candles: Candle[],
+  timeframeMs: number,
+  now: number,
+): Candle[] {
   const last = candles[candles.length - 1];
   return last && last[0] + timeframeMs > now ? candles.slice(0, -1) : candles;
 }
@@ -89,7 +93,8 @@ export function detectSignals(
 ): { signals: CryptoSignal[]; zone: RsiZone | null } {
   const closes = candles.map((c) => c[4]);
   const value = rsi(closes, o.rsiPeriod);
-  if (value === null || closes.length <= o.candlesPerDay) return { signals: [], zone: prevZone };
+  if (value === null || closes.length <= o.candlesPerDay)
+    return { signals: [], zone: prevZone };
 
   const last = candles[candles.length - 1];
   const dayAgo = closes[closes.length - 1 - o.candlesPerDay];
@@ -107,7 +112,11 @@ export function detectSignals(
   const signals: CryptoSignal[] = [];
   const zone = zoneOf(value, o);
   if (prevZone !== null && zone !== prevZone && zone !== 'neutral') {
-    signals.push({ ...base, kind: zone, key: `${symbol}:${zone}:${base.candleTime}` });
+    signals.push({
+      ...base,
+      kind: zone,
+      key: `${symbol}:${zone}:${base.candleTime}`,
+    });
   }
   if (Math.abs(base.change24h) >= o.movePct) {
     const kind: SignalKind = base.change24h > 0 ? 'surge' : 'plunge';

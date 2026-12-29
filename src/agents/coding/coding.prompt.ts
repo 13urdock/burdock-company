@@ -32,14 +32,23 @@ export interface Spec {
 }
 
 const strs = (v: unknown) =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim()) : [];
+  Array.isArray(v)
+    ? v
+        .filter((x): x is string => typeof x === 'string' && !!x.trim())
+        .map((x) => x.trim())
+    : [];
 
 export function validateSpec(v: unknown): Spec {
   const o = (v ?? {}) as Record<string, unknown>;
-  const str = (k: string) => (typeof o[k] === 'string' ? (o[k] as string).trim() : '');
+  const str = (k: string) =>
+    typeof o[k] === 'string' ? (o[k] as string).trim() : '';
   const spec: Spec = {
     title: str('title'),
-    slug: str('slug').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40),
+    slug: str('slug')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40),
     goal: str('goal'),
     changes: strs(o.changes),
     acceptance: strs(o.acceptance),
@@ -49,14 +58,21 @@ export function validateSpec(v: unknown): Spec {
   };
   if (!spec.title || !spec.goal) throw new Error('title/goal 없음');
   if (!spec.slug) throw new Error('slug 없음');
-  if (!spec.changes.length || !spec.acceptance.length) throw new Error('changes/acceptance 없음');
+  if (!spec.changes.length || !spec.acceptance.length)
+    throw new Error('changes/acceptance 없음');
   return spec;
 }
 
-export function buildSpecUserMessage(request: string, files: string, feedback: string[]): string {
+export function buildSpecUserMessage(
+  request: string,
+  files: string,
+  feedback: string[],
+): string {
   return [
     `<요청>\n${request}\n</요청>`,
-    feedback.length ? `<명세_수정_요청>\n${feedback.map((f, i) => `${i + 1}. ${f}`).join('\n')}\n</명세_수정_요청>` : '',
+    feedback.length
+      ? `<명세_수정_요청>\n${feedback.map((f, i) => `${i + 1}. ${f}`).join('\n')}\n</명세_수정_요청>`
+      : '',
     `<저장소_파일_목록>\n${files}\n</저장소_파일_목록>`,
   ]
     .filter(Boolean)
@@ -70,7 +86,9 @@ export function formatSpec(s: Spec): string {
     s.goal,
     `**변경**\n${list(s.changes)}`,
     `**완료 기준**\n${list(s.acceptance)}`,
-    s.verify.length ? `**검증**\n${s.verify.map((c) => `\`${c}\``).join('\n')}` : '',
+    s.verify.length
+      ? `**검증**\n${s.verify.map((c) => `\`${c}\``).join('\n')}`
+      : '',
     s.assumptions.length ? `**가정**\n${list(s.assumptions)}` : '',
     s.outOfScope ? `**범위 밖**: ${s.outOfScope}` : '',
   ]
@@ -85,7 +103,11 @@ export const REPORT_PATH = '.bot/REPORT.md';
  * 2단계: 헤드리스 Claude Code 에게 주는 지시. CLAUDE.md 는 Claude Code 가 알아서 읽는다.
  * 보고서 양식이 #학습 스킬의 입력이 된다 → 디버깅 과정을 있는 그대로 남기게 한다.
  */
-export function buildCodingPrompt(spec: Spec, request: string, branch: string): string {
+export function buildCodingPrompt(
+  spec: Spec,
+  request: string,
+  branch: string,
+): string {
   return `너는 이 저장소(daily-agent)에서 아래 명세를 구현하는 코딩 에이전트다. 사람은 지금 지켜보지 않는다. 끝까지 혼자 진행한다.
 지금 작업 브랜치: ${branch} (git worktree). main 에는 손대지 않는다. push 하지 않는다.
 

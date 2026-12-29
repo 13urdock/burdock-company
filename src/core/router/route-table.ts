@@ -58,7 +58,9 @@ export function buildRoutes(agents: readonly RoutedAgentLike[]): RouteTable {
     if (!a.route) continue;
     const { intent, topic, capability } = a.route;
     if (!/^[a-z][a-z0-9-]*$/.test(intent))
-      throw new Error(`${a.id}: intent 는 영어 소문자 kebab-case 여야 함 (${intent})`);
+      throw new Error(
+        `${a.id}: intent 는 영어 소문자 kebab-case 여야 함 (${intent})`,
+      );
     if (!isTopicKey(topic))
       throw new Error(`${a.id}: 알 수 없는 topic "${topic}"`);
     table[intent] = { kind: 'agent', agentId: a.id, topic, capability };

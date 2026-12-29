@@ -23,7 +23,9 @@ export interface ExtractedResearch {
  * web_search 를 쓴 응답 블록들 → 요약 + 번호 붙은 출처.
  * 출처는 LLM 이 쓴 글이 아니라 API 가 붙여 준 citation(url) 에서만 만든다 = 출처를 지어낼 수 없다.
  */
-export function extractResearch(content: Anthropic.Messages.ContentBlock[]): ExtractedResearch {
+export function extractResearch(
+  content: Anthropic.Messages.ContentBlock[],
+): ExtractedResearch {
   const byUrl = new Map<string, Source>();
   const seen = new Map<string, string>();
   const searchErrors: string[] = [];
@@ -35,7 +37,9 @@ export function extractResearch(content: Anthropic.Messages.ContentBlock[]): Ext
       if (Array.isArray(block.content)) {
         for (const r of block.content) seen.set(r.url, r.title);
       } else {
-        searchErrors.push(String((block.content as any)?.error_code ?? 'unknown'));
+        searchErrors.push(
+          String((block.content as any)?.error_code ?? 'unknown'),
+        );
       }
       continue;
     }
@@ -46,14 +50,24 @@ export function extractResearch(content: Anthropic.Messages.ContentBlock[]): Ext
       if (c.type !== 'web_search_result_location') continue;
       let src = byUrl.get(c.url);
       if (!src) {
-        src = { n: byUrl.size + 1, url: c.url, title: c.title ?? c.url, quotes: [] };
+        src = {
+          n: byUrl.size + 1,
+          url: c.url,
+          title: c.title ?? c.url,
+          quotes: [],
+        };
         byUrl.set(c.url, src);
       }
-      if (c.cited_text && src.quotes.length < 3 && !src.quotes.includes(c.cited_text))
+      if (
+        c.cited_text &&
+        src.quotes.length < 3 &&
+        !src.quotes.includes(c.cited_text)
+      )
         src.quotes.push(c.cited_text);
       if (!marks.includes(src.n)) marks.push(src.n);
     }
-    summary += block.text + (marks.length ? marks.map((n) => `[${n}]`).join('') : '');
+    summary +=
+      block.text + (marks.length ? marks.map((n) => `[${n}]`).join('') : '');
   }
 
   const sources = [...byUrl.values()];

@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Agent, AgentContext, AgentResult, Capability, Trigger } from '../../core/agent/agent.types';
+import {
+  Agent,
+  AgentContext,
+  AgentResult,
+  Capability,
+  Trigger,
+} from '../../core/agent/agent.types';
 import { EventInput } from '../../core/events/event.types';
 import { AgentStateService } from '../../core/state/agent-state.service';
 import { LlmService } from '../../infra/llm/llm.service';
@@ -38,7 +44,12 @@ export class NotionDigestAgent implements Agent<EventInput<NotionChange>> {
     const lines = await this.notion.pageLines(c.pageId); // 실패하면 throw → Runner 가 기록, 다음 수정 때 다시 시도
     const snapKey = `page:${c.pageId}`;
     const before = await this.state.get<string[]>(this.id, 'system', snapKey);
-    await this.state.set(this.id, 'system', snapKey, lines.slice(0, SNAPSHOT_MAX_LINES));
+    await this.state.set(
+      this.id,
+      'system',
+      snapKey,
+      lines.slice(0, SNAPSHOT_MAX_LINES),
+    );
 
     const diff = before ? lineDiff(before, lines) : null;
     if (diff && diff.added.length === 0 && diff.removed.length === 0) {
@@ -55,7 +66,10 @@ export class NotionDigestAgent implements Agent<EventInput<NotionChange>> {
     } catch (e: any) {
       ctx.log(`요약 실패, 원문 줄로 대신함: ${e?.message ?? e}`);
       summary = diff
-        ? [...clip(diff.added, 5).map((l) => `+ ${l}`), ...clip(diff.removed, 5).map((l) => `- ${l}`)].join('\n')
+        ? [
+            ...clip(diff.added, 5).map((l) => `+ ${l}`),
+            ...clip(diff.removed, 5).map((l) => `- ${l}`),
+          ].join('\n')
         : clip(lines, 5).join('\n');
     }
 

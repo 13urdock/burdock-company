@@ -30,7 +30,10 @@ const CONFIRM_TIMEOUT_MS = 120_000;
  * 진짜 삭제가 아니라 휴지통으로 옮긴다 (Notion 휴지통에서 복구 가능).
  */
 @Injectable()
-export class ReflectionDeleteAgent implements Agent<CommandInput, { pageId: string }> {
+export class ReflectionDeleteAgent implements Agent<
+  CommandInput,
+  { pageId: string }
+> {
   readonly id = 'reflection-delete';
   readonly name = '회고 삭제';
   readonly triggers: Trigger[] = [
@@ -41,7 +44,9 @@ export class ReflectionDeleteAgent implements Agent<CommandInput, { pageId: stri
 
   constructor(private readonly notion: NotionService) {}
 
-  async run(ctx: AgentContext<CommandInput>): Promise<AgentResult<{ pageId: string }>> {
+  async run(
+    ctx: AgentContext<CommandInput>,
+  ): Promise<AgentResult<{ pageId: string }>> {
     const query = (ctx.input.text ?? ctx.input.args ?? '').trim();
 
     const picked = await pickDailyPage(ctx, this.notion, query, '삭제', USAGE);
@@ -57,7 +62,9 @@ export class ReflectionDeleteAgent implements Agent<CommandInput, { pageId: stri
       type: 'yesno',
       question:
         `이 회고를 삭제할까? (Notion 휴지통으로 옮겨서 거기서 복구할 수 있어)\n${describePage(page)}\n` +
-        (lines ? lines.map((l) => `> ${l}`).join('\n') : '> (본문을 못 불러왔어)'),
+        (lines
+          ? lines.map((l) => `> ${l}`).join('\n')
+          : '> (본문을 못 불러왔어)'),
       timeoutMs: CONFIRM_TIMEOUT_MS,
     });
     if (a.status !== 'answered') {
@@ -70,7 +77,9 @@ export class ReflectionDeleteAgent implements Agent<CommandInput, { pageId: stri
     }
 
     await this.notion.trashPage(page.id); // 실패하면 throw → Runner 가 오류를 알림 (지워지지 않은 상태)
-    await ctx.channel.send(`삭제했어: ${page.title}\n(Notion 휴지통에서 복구할 수 있어)`);
+    await ctx.channel.send(
+      `삭제했어: ${page.title}\n(Notion 휴지통에서 복구할 수 있어)`,
+    );
     return {
       ok: true,
       summary: `회고 삭제: ${page.date} ${page.title}`,

@@ -26,7 +26,10 @@ import { NotionDigestAgent } from './notion-digest/notion-digest.agent';
  * 스킬 추가 = 폴더 하나 만들고 여기 한 줄 { module, agent }.
  * 라우터·AgentsModule 은 이 목록과 각 봇의 route 선언만 보고 동작한다.
  */
-export const AGENT_PLUGINS: { module: Type<unknown>; agent: Type<Agent<any, any>> }[] = [
+export const AGENT_PLUGINS: {
+  module: Type<unknown>;
+  agent: Type<Agent<any, any>>;
+}[] = [
   { module: ReflectionModule, agent: ReflectionAgent },
   { module: ChatModule, agent: ChatAgent },
   // !회고 하위 명령들 (@조회 / @수정 / @삭제) — 각각 독립 스킬

@@ -68,19 +68,26 @@ export async function runClaudeCode(opts: {
   const started = Date.now();
 
   return new Promise((resolve) => {
-    const child = spawn(win ? `"${bin}"` : bin, win ? args.map((a) => `"${a}"`) : args, {
-      cwd: opts.cwd,
-      shell: win,
-      windowsHide: true,
-      env: { ...process.env, CLAUDE_CODE_HEADLESS_BOT: '1' },
-    });
+    const child = spawn(
+      win ? `"${bin}"` : bin,
+      win ? args.map((a) => `"${a}"`) : args,
+      {
+        cwd: opts.cwd,
+        shell: win,
+        windowsHide: true,
+        env: { ...process.env, CLAUDE_CODE_HEADLESS_BOT: '1' },
+      },
+    );
     opts.onSpawn?.(child.pid);
 
     let stdout = '';
     let stderr = '';
     let timedOut = false;
     child.stdout.on('data', (d) => (stdout += d.toString()));
-    child.stderr.on('data', (d) => (stderr = (stderr + d.toString()).slice(-4000)));
+    child.stderr.on(
+      'data',
+      (d) => (stderr = (stderr + d.toString()).slice(-4000)),
+    );
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -95,16 +102,25 @@ export async function runClaudeCode(opts: {
         result: String(json?.result ?? spawnError ?? ''),
         isError: json ? !!json.is_error : true,
         timedOut,
-        costUsd: typeof json?.total_cost_usd === 'number' ? json.total_cost_usd : null,
+        costUsd:
+          typeof json?.total_cost_usd === 'number' ? json.total_cost_usd : null,
         turns: typeof json?.num_turns === 'number' ? json.num_turns : null,
         durationMs: Date.now() - started,
-        sessionId: typeof json?.session_id === 'string' ? json.session_id : null,
-        permissionDenials: Array.isArray(json?.permission_denials) ? json.permission_denials.length : 0,
+        sessionId:
+          typeof json?.session_id === 'string' ? json.session_id : null,
+        permissionDenials: Array.isArray(json?.permission_denials)
+          ? json.permission_denials.length
+          : 0,
         exitCode,
         stderrTail: (spawnError ? `${spawnError}\n` : '') + stderr.slice(-800),
       });
     };
-    child.on('error', (e) => finish(null, `실행 실패 (${bin} 를 찾을 수 없음? CLAUDE_CODE_BIN 확인): ${e.message}`));
+    child.on('error', (e) =>
+      finish(
+        null,
+        `실행 실패 (${bin} 를 찾을 수 없음? CLAUDE_CODE_BIN 확인): ${e.message}`,
+      ),
+    );
     child.on('close', (code) => finish(code));
 
     child.stdin.write(opts.prompt);
@@ -134,7 +150,9 @@ export function parseLastJson(out: string): any | null {
 function killTree(pid: number | undefined) {
   if (!pid) return;
   if (process.platform === 'win32') {
-    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true }).on('error', () => {});
+    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
+      windowsHide: true,
+    }).on('error', () => {});
   } else {
     try {
       process.kill(pid, 'SIGTERM');

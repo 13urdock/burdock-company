@@ -48,11 +48,19 @@ type Result = AgentResult<LookupOutput>;
  * 읽기만 하므로 되묻지 않는다 (needs 에 interactive 없음 → oneway 채널에서도 동작).
  */
 @Injectable()
-export class ReflectionLookupAgent implements Agent<CommandInput, LookupOutput> {
+export class ReflectionLookupAgent implements Agent<
+  CommandInput,
+  LookupOutput
+> {
   readonly id = 'reflection-lookup';
   readonly name = '회고 조회';
   readonly triggers: Trigger[] = [
-    { kind: 'command', name: '!회고', sub: '조회', argHint: '[어제|지난주|12/1~12/7]' },
+    {
+      kind: 'command',
+      name: '!회고',
+      sub: '조회',
+      argHint: '[어제|지난주|12/1~12/7]',
+    },
   ];
   readonly route = REFLECTION_LOOKUP_ROUTE;
 
@@ -71,7 +79,11 @@ export class ReflectionLookupAgent implements Agent<CommandInput, LookupOutput> 
     const resolved = await this.resolveRange(ctx, query, today);
     if (!resolved) {
       await ctx.channel.send(USAGE);
-      return { ok: false, summary: `기간 해석 실패: ${query}`, error: 'BAD_INPUT' };
+      return {
+        ok: false,
+        summary: `기간 해석 실패: ${query}`,
+        error: 'BAD_INPUT',
+      };
     }
     const checked = checkRange(resolved.range, today);
     if ('error' in checked) {
@@ -80,7 +92,9 @@ export class ReflectionLookupAgent implements Agent<CommandInput, LookupOutput> 
     }
     const range = checked.range;
     const categories = parseCategoryFilter(query);
-    ctx.log(`기간 ${range.from}~${range.to} (${resolved.source}) 분류=${categories.join(',') || '전부'}`);
+    ctx.log(
+      `기간 ${range.from}~${range.to} (${resolved.source}) 분류=${categories.join(',') || '전부'}`,
+    );
 
     // 2) Notion 조회 — 실패하면 throw → Runner 가 "회고 조회 오류: …" 로 알리고 #알림 으로 간다
     const all = await this.notion.queryDaily(range.from, range.to);
@@ -118,7 +132,12 @@ export class ReflectionLookupAgent implements Agent<CommandInput, LookupOutput> 
     return {
       ok: true,
       summary: `${range.label} 회고 ${pages.length}개 조회`,
-      data: { from: range.from, to: range.to, count: pages.length, rangeSource: resolved.source },
+      data: {
+        from: range.from,
+        to: range.to,
+        count: pages.length,
+        rangeSource: resolved.source,
+      },
     };
   }
 
@@ -130,7 +149,8 @@ export class ReflectionLookupAgent implements Agent<CommandInput, LookupOutput> 
   ): Promise<{ range: DateRange; source: LookupOutput['rangeSource'] } | null> {
     const rule = parseDateRange(query, today);
     if (rule) return { range: rule, source: 'rule' };
-    if (hasNoDateHint(query)) return { range: defaultRange(today), source: 'default' };
+    if (hasNoDateHint(query))
+      return { range: defaultRange(today), source: 'default' };
 
     try {
       const r = await this.llm.completeJson(
@@ -163,7 +183,8 @@ export function validateLlmRange(
     const [y, m, d] = s.split('-').map(Number);
     return isValidDate(y, m, d);
   };
-  if (!ok(o.from) || !ok(o.to)) throw new Error('from/to 가 있는 날짜(YYYY-MM-DD)가 아님');
+  if (!ok(o.from) || !ok(o.to))
+    throw new Error('from/to 가 있는 날짜(YYYY-MM-DD)가 아님');
   const [from, to] = [o.from as string, o.to as string].sort();
   return { from, to };
 }

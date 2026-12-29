@@ -40,7 +40,10 @@ describe('parseDateRange', () => {
   it('절대 날짜 하나', () => {
     expect(p('2026-12-01')).toEqual(['2026-12-01', '2026-12-01']);
     expect(p('12/1')).toEqual(['2026-12-01', '2026-12-01']);
-    expect(p('12월 1일에 뭐 배웠다고 했지?')).toEqual(['2026-12-01', '2026-12-01']);
+    expect(p('12월 1일에 뭐 배웠다고 했지?')).toEqual([
+      '2026-12-01',
+      '2026-12-01',
+    ]);
   });
 
   it('연도 없는 날짜가 미래면 작년', () => {
@@ -49,7 +52,10 @@ describe('parseDateRange', () => {
 
   it('범위', () => {
     expect(p('12/1~12/7')).toEqual(['2026-12-01', '2026-12-07']);
-    expect(p('12월 1일부터 12월 3일까지')).toEqual(['2026-12-01', '2026-12-03']);
+    expect(p('12월 1일부터 12월 3일까지')).toEqual([
+      '2026-12-01',
+      '2026-12-03',
+    ]);
     expect(p('2026-12-05 ~ 2026-12-01')).toEqual(['2026-12-01', '2026-12-05']);
     expect(p('12/5부터')).toEqual(['2026-12-05', TODAY]);
     expect(p('12/28~1/3', '2027-01-05')).toEqual(['2026-12-28', '2027-01-03']);
@@ -75,16 +81,27 @@ describe('hasNoDateHint', () => {
 
 describe('checkRange', () => {
   it('미래는 오늘까지로 자름', () => {
-    expect(checkRange({ from: '2026-12-01', to: '2026-12-31', label: '' }, TODAY)).toEqual({
+    expect(
+      checkRange({ from: '2026-12-01', to: '2026-12-31', label: '' }, TODAY),
+    ).toEqual({
       range: { from: '2026-12-01', to: TODAY, label: '' },
     });
   });
   it('너무 긴 범위·미래 시작은 거절', () => {
-    expect('error' in checkRange({ from: '2026-01-01', to: TODAY, label: '' }, TODAY)).toBe(true);
-    expect('error' in checkRange({ from: '2026-12-10', to: '2026-12-11', label: '' }, TODAY)).toBe(true);
+    expect(
+      'error' in
+        checkRange({ from: '2026-01-01', to: TODAY, label: '' }, TODAY),
+    ).toBe(true);
+    expect(
+      'error' in
+        checkRange({ from: '2026-12-10', to: '2026-12-11', label: '' }, TODAY),
+    ).toBe(true);
   });
   it('기본값은 최근 7일', () => {
-    expect(defaultRange(TODAY)).toMatchObject({ from: '2026-12-03', to: TODAY });
+    expect(defaultRange(TODAY)).toMatchObject({
+      from: '2026-12-03',
+      to: TODAY,
+    });
   });
 });
 

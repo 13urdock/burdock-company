@@ -1,6 +1,9 @@
 import { AgentContext, AgentResult } from '../../core/agent/agent.types';
 import { NotionService } from '../../infra/notion/notion.service';
-import { DailyPageSummary, DAILY_TEMPLATE } from '../../infra/notion/notion.map';
+import {
+  DailyPageSummary,
+  DAILY_TEMPLATE,
+} from '../../infra/notion/notion.map';
 import {
   checkRange,
   defaultRange,
@@ -33,7 +36,8 @@ export async function pickDailyPage(
 ): Promise<PickResult> {
   const today = ctx.day.dateString;
   const parsed =
-    parseDateRange(query, today) ?? (hasNoDateHint(query) ? defaultRange(today) : null);
+    parseDateRange(query, today) ??
+    (hasNoDateHint(query) ? defaultRange(today) : null);
   if (!parsed) {
     await ctx.channel.send(usage);
     return fail(`기간 해석 실패: ${query}`, 'BAD_INPUT');
@@ -47,15 +51,22 @@ export async function pickDailyPage(
 
   const pages = await notion.queryDaily(range.from, range.to); // 실패는 throw → Runner
   if (pages.length === 0) {
-    await ctx.channel.send(`${range.label} (${range.from} ~ ${range.to}) 에 저장된 회고가 없어.`);
-    return { ok: false, result: { ok: true, summary: `${verb} 대상 없음 (${range.label})` } };
+    await ctx.channel.send(
+      `${range.label} (${range.from} ~ ${range.to}) 에 저장된 회고가 없어.`,
+    );
+    return {
+      ok: false,
+      result: { ok: true, summary: `${verb} 대상 없음 (${range.label})` },
+    };
   }
 
   const n = /(\d+)\s*번/.exec(query);
   if (n) {
     const idx = Number(n[1]) - 1;
     if (pages[idx]) return { ok: true, page: pages[idx] };
-    await ctx.channel.send(`${range.label} 회고는 ${pages.length}개라서 ${n[1]}번은 없어.\n${list(pages)}`);
+    await ctx.channel.send(
+      `${range.label} 회고는 ${pages.length}개라서 ${n[1]}번은 없어.\n${list(pages)}`,
+    );
     return fail(`없는 번호 ${n[1]}`, 'BAD_INPUT');
   }
 
@@ -66,7 +77,9 @@ export async function pickDailyPage(
     return fail('항목이 너무 많음', 'BAD_INPUT');
   }
 
-  const labels = pages.map((p, i) => `${i + 1}. ${p.date.slice(5)} ${p.title}`.slice(0, 80));
+  const labels = pages.map((p, i) =>
+    `${i + 1}. ${p.date.slice(5)} ${p.title}`.slice(0, 80),
+  );
   const a = await ctx.channel.ask({
     type: 'choice',
     question: `${verb}할 회고를 골라줘 (${range.label}):\n${list(pages)}`,
@@ -74,7 +87,9 @@ export async function pickDailyPage(
     timeoutMs: PICK_TIMEOUT_MS,
   });
   if (a.status === 'unsupported') {
-    await ctx.channel.send(`여기선 버튼을 못 써. "${range.label} 2번"처럼 번호까지 써줘.`);
+    await ctx.channel.send(
+      `여기선 버튼을 못 써. "${range.label} 2번"처럼 번호까지 써줘.`,
+    );
     return fail('버튼 불가 채널', 'BAD_INPUT');
   }
   if (a.status === 'timeout') {
@@ -83,21 +98,28 @@ export async function pickDailyPage(
   }
   if (a.value === CANCEL) {
     await ctx.channel.send('취소했어. 아무것도 안 바꿨어.');
-    return { ok: false, result: { ok: true, summary: `${verb} 취소 (대상 선택)` } };
+    return {
+      ok: false,
+      result: { ok: true, summary: `${verb} 취소 (대상 선택)` },
+    };
   }
   return { ok: true, page: pages[labels.indexOf(a.value)] };
 }
 
 /** 항목 1개를 사람이 읽을 모양으로 */
 export function describePage(p: DailyPageSummary): string {
-  const cats = p.categories.map((c) => DAILY_TEMPLATE.labels[c] ?? c).join(', ');
+  const cats = p.categories
+    .map((c) => DAILY_TEMPLATE.labels[c] ?? c)
+    .join(', ');
   return `**${p.title}** · ${p.date ? shortLabel(p.date) : '(날짜 없음)'}${cats ? ` · ${cats}` : ''}${
     p.tags.length ? ` · #${p.tags.join(' #')}` : ''
   }`;
 }
 
 function list(pages: DailyPageSummary[]): string {
-  return pages.map((p, i) => `${i + 1}. ${p.date.slice(5)} ${p.title}`).join('\n');
+  return pages
+    .map((p, i) => `${i + 1}. ${p.date.slice(5)} ${p.title}`)
+    .join('\n');
 }
 
 function fail(summary: string, error: string): PickResult {
