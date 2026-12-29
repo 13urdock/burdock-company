@@ -41,7 +41,6 @@ const REVISE = '명세 고치기';
 const CANCEL = '취소';
 const APPROVE_TIMEOUT_MS = 30 * 60_000;
 const MAX_REVISIONS = 2;
-const CODING_TIMEOUT_MS = Number(process.env.CODING_TIMEOUT_MIN ?? 30) * 60_000;
 
 export interface CodingOutput {
   request: string;
@@ -74,6 +73,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
 
   /** 진행 중인 작업 (프로세스 메모리. 봇 재시작하면 풀린다) */
   private running: string | null = null;
+  private readonly timeoutMs = Number(process.env.CODING_TIMEOUT_MIN ?? 30) * 60_000;
 
   constructor(
     private readonly llm: LlmService,
@@ -141,12 +141,12 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
     try {
       wt = await createWorktree(repo, spec.slug, ctx.day.dateString);
       await ctx.channel.send(
-        `▶️ 시작: 브랜치 \`${wt.branch}\`\n폴더: \`${wt.path}\`\n최대 ${CODING_TIMEOUT_MS / 60_000}분. 끝나면 여기에 보고할게.`,
+        `▶️ 시작: 브랜치 \`${wt.branch}\`\n폴더: \`${wt.path}\`\n최대 ${this.timeoutMs / 60_000}분. 끝나면 여기에 보고할게.`,
       );
       const run = await runClaudeCode({
         cwd: wt.path,
         prompt: buildCodingPrompt(spec, request, wt.branch),
-        timeoutMs: CODING_TIMEOUT_MS,
+        timeoutMs: this.timeoutMs,
         onSpawn: (pid) => ctx.log(`claude 시작 pid=${pid}`),
       });
       ctx.log(`claude 종료 code=${run.exitCode} ok=${run.ok} timeout=${run.timedOut} turns=${run.turns}`);
@@ -174,7 +174,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
       };
 
       const status = run.timedOut
-        ? `⏱️ 시간 초과 (${CODING_TIMEOUT_MS / 60_000}분)로 중단했어. 그때까지의 변경은 브랜치에 남겼어.`
+        ? `⏱️ 시간 초과 (${this.timeoutMs / 60_000}분)로 중단했어. 그때까지의 변경은 브랜치에 남겼어.`
         : !run.ok
           ? `❌ Claude Code 가 결과를 못 돌려줬어 (exit ${run.exitCode}).\n\`\`\`\n${run.stderrTail.slice(-600)}\n\`\`\``
           : run.isError

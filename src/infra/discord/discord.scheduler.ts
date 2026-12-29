@@ -21,8 +21,6 @@ export interface ScheduleInput {
   slot: string;
 }
 
-const TIMEZONE = process.env.SCHEDULE_TIMEZONE ?? 'Asia/Seoul';
-
 /**
  * 스케줄 트리거 실행기. 봇 파일의 { kind: 'schedule', cron } 선언을 읽어 크론 작업으로 건다.
  * 결과는 그 봇의 주제 채널(route.topic)로 push (되묻기 불가 = oneway 채널).
@@ -33,6 +31,7 @@ export class DiscordScheduler implements OnApplicationBootstrap, OnModuleDestroy
   private readonly logger = new Logger('Scheduler');
   private readonly tasks: ScheduledTask[] = [];
   private readonly topicIds = loadTopicChannelIds();
+  private readonly timezone = process.env.SCHEDULE_TIMEZONE ?? 'Asia/Seoul';
 
   constructor(
     private readonly registry: AgentRegistry,
@@ -63,12 +62,12 @@ export class DiscordScheduler implements OnApplicationBootstrap, OnModuleDestroy
       // noOverlap: 앞 실행이 안 끝났으면 이번 회차는 건너뛴다 (LLM 이 느릴 때 겹치지 않게)
       this.tasks.push(
         schedule(trigger.cron, () => this.fire(agent, trigger), {
-          timezone: TIMEZONE,
+          timezone: this.timezone,
           noOverlap: true,
           name: `${agent.id}:${trigger.label ?? trigger.cron}`,
         }),
       );
-      this.logger.log(`  - ${agent.id}: ${trigger.cron} (${TIMEZONE})${trigger.label ? ` ${trigger.label}` : ''}`);
+      this.logger.log(`  - ${agent.id}: ${trigger.cron} (${this.timezone})${trigger.label ? ` ${trigger.label}` : ''}`);
     }
     this.logger.log(`스케줄 ${this.tasks.length}개 시작`);
   }

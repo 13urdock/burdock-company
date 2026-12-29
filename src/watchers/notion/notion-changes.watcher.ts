@@ -4,7 +4,6 @@ import { NotionService } from '../../infra/notion/notion.service';
 import { NotionChange, selectChanges, watchTargets } from './notion-changes';
 
 export const NOTION_TOPIC = 'notion.page-changed';
-const SETTLE_MS = Number(process.env.NOTION_SETTLE_MIN ?? 5) * 60_000;
 
 /**
  * Notion 변화 감시자. 회고·리서치 등 DB 를 몇 분마다 "마지막 확인 이후 수정된 페이지" 로 조회한다.
@@ -17,6 +16,7 @@ const SETTLE_MS = Number(process.env.NOTION_SETTLE_MIN ?? 5) * 60_000;
 export class NotionChangesWatcher implements Watcher {
   readonly id = 'notion-changes';
   readonly intervalMs = Number(process.env.NOTION_WATCH_INTERVAL_MIN ?? 3) * 60_000;
+  private readonly settleMs = Number(process.env.NOTION_SETTLE_MIN ?? 5) * 60_000;
 
   constructor(private readonly notion: NotionService) {}
 
@@ -29,7 +29,7 @@ export class NotionChangesWatcher implements Watcher {
 
   async poll(ctx: WatcherContext): Promise<EventDraft<NotionChange>[]> {
     const botId = await this.notion.botUserId();
-    const cutoffIso = new Date(ctx.now().getTime() - SETTLE_MS).toISOString();
+    const cutoffIso = new Date(ctx.now().getTime() - this.settleMs).toISOString();
     const drafts: EventDraft<NotionChange>[] = [];
     const targets = watchTargets(process.env);
     let failed = 0;

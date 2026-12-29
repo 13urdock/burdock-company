@@ -5,8 +5,6 @@ import { DedupeWindow, TopicRateLimiter } from './event-filters';
 
 export type EventListener = (event: AgentEvent, droppedBefore: number) => Promise<void> | void;
 
-const DEDUPE_TTL_MS = Number(process.env.EVENT_DEDUPE_HOURS ?? 24) * 3600_000;
-const RATE_LIMIT = Number(process.env.EVENT_RATE_LIMIT ?? 6); // topic 당
 const RATE_WINDOW_MS = 3600_000; // 1시간
 const STATE_ID = 'event-bus';
 const STATE_USER = 'system';
@@ -20,8 +18,13 @@ const STATE_KEY = 'dedupe';
 @Injectable()
 export class EventBus {
   private readonly logger = new Logger('EventBus');
-  private readonly dedupe = new DedupeWindow(DEDUPE_TTL_MS);
-  private readonly limiter = new TopicRateLimiter(RATE_LIMIT, RATE_WINDOW_MS);
+  private readonly dedupe = new DedupeWindow(
+    Number(process.env.EVENT_DEDUPE_HOURS ?? 24) * 3600_000,
+  );
+  private readonly limiter = new TopicRateLimiter(
+    Number(process.env.EVENT_RATE_LIMIT ?? 6), // topic 당
+    RATE_WINDOW_MS,
+  );
   private readonly listeners: EventListener[] = [];
   private restored: Promise<void> | null = null;
 
