@@ -76,6 +76,7 @@ async function main() {
         text,
         capabilities: '- (테스트: 기능 목록 생략)',
         running: [],
+        recent: [],
       },
       channel,
       day: getDay(new Date()),

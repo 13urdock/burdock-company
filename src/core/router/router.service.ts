@@ -226,7 +226,8 @@ export class RouterService {
       capabilities: describeCapabilities(this.classifier.routes, (id) =>
         this.registry.commands(id),
       ),
-      running: this.runner.running().filter((j) => j.agentId !== agent.id),
+      running: this.runner.running(),
+      recent: this.runner.recent(),
     };
     const ctx = agentContext(agent, this.logger, {
       userId: message.userId,

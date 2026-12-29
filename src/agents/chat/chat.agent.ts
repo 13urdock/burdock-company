@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Agent, AgentContext, AgentResult } from '../../core/agent/agent.types';
-import type { RunningJob } from '../../core/agent/agent.runner';
+import type { FinishedJob, RunningJob } from '../../core/agent/agent.runner';
 import { ConversationService } from '../../core/conversation/conversation.service';
 import { toApiMessages } from '../../core/conversation/conversation.policy';
 import { LlmMessage, LlmService } from '../../infra/llm/llm.service';
@@ -17,6 +17,8 @@ export interface ChatInput {
   capabilities: string;
   /** 지금 돌고 있는 다른 봇의 작업 */
   running: RunningJob[];
+  /** 최근에 끝난 다른 봇의 작업 */
+  recent: FinishedJob[];
 }
 
 export interface ChatOutput {
@@ -34,6 +36,7 @@ export interface ChatOutput {
 export class ChatAgent implements Agent<ChatInput, ChatOutput> {
   readonly id = 'chat';
   readonly name = '대화';
+  readonly unlisted = true;
   readonly triggers = [];
   readonly needs = ['llm' as const];
 
@@ -43,7 +46,7 @@ export class ChatAgent implements Agent<ChatInput, ChatOutput> {
   ) {}
 
   async run(ctx: AgentContext<ChatInput>): Promise<AgentResult<ChatOutput>> {
-    const { conversationId, text, capabilities, running } = ctx.input;
+    const { conversationId, text, capabilities, running, recent } = ctx.input;
 
     // 1) 맥락 모으기. 기억을 못 불러오면 이번 메시지 하나로라도 답한다 (degrade, not die)
     let messages: LlmMessage[] = [{ role: 'user', content: text }];
@@ -65,6 +68,7 @@ export class ChatAgent implements Agent<ChatInput, ChatOutput> {
       now: ctx.now(),
       capabilities,
       running,
+      recent,
       carried,
       summary,
     });

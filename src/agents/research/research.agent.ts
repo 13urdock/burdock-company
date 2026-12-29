@@ -18,7 +18,11 @@ import {
   buildResearchUserMessage,
   validateRestated,
 } from './research.prompt';
-import { Source, extractResearch } from '../../infra/llm/web-sources';
+import {
+  Source,
+  extractResearch,
+  webSearchTool,
+} from '../../infra/llm/web-sources';
 import { settings } from '../../config/settings';
 import { errorMessage } from '../../shared/unknown';
 
@@ -99,13 +103,7 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
     const res = await this.llm.withServerTools(
       buildResearchSystemPrompt(ctx.day.dateString),
       buildResearchUserMessage({ question, ...restated }),
-      [
-        {
-          type: 'web_search_20260318',
-          name: 'web_search',
-          max_uses: settings.research.maxSearches,
-        },
-      ],
+      [webSearchTool(settings.research.maxSearches)],
       settings.research.maxTokens,
       settings.research.maxResumes,
     );

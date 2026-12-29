@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { settings } from '../../config/settings';
 import { LlmConnectionError, LlmService } from '../../infra/llm/llm.service';
-import { extractResearch } from '../../infra/llm/web-sources';
+import {
+  describeSearch,
+  extractResearch,
+  webSearchTool,
+} from '../../infra/llm/web-sources';
 import { mergeDraft, plain, PostDraft } from '../../shared/blog/draft';
 import {
   checkDraft,
@@ -45,20 +49,17 @@ export class BlogWriter {
     const res = await this.llm.withServerTools(
       buildFactPrompt(today),
       `<주제>\n${topic}\n</주제>`,
-      [
-        {
-          type: 'web_search_20260318',
-          name: 'web_search',
-          max_uses: maxSearches,
-        },
-      ],
+      [webSearchTool(maxSearches)],
       researchMaxTokens,
       settings.research.maxResumes,
     );
-    const { summary, sources } = extractResearch(res.content);
+    const found = extractResearch(res.content);
+    const { summary, sources } = found;
     // 출처 없는 사실로는 글을 쓰지 않는다
     if (!sources.length)
-      throw new Error(`출처가 있는 자료를 못 찾음 (${res.stopReason})`);
+      throw new Error(
+        `출처가 있는 자료를 못 찾음 (${describeSearch(found, res.usage.searches, res.stopReason)}). 모델의 답: "${summary.slice(0, 200)}"`,
+      );
     return { text: summary, sources };
   }
 

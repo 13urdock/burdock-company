@@ -12,17 +12,35 @@ export interface RunningJob {
   startedAt: Date;
 }
 
+/** 끝난 실행 하나 */
+export interface FinishedJob extends RunningJob {
+  endedAt: Date;
+  ok: boolean;
+  /** 실패면 오류, 성공이면 요약 */
+  result: string;
+}
+
+/** 대화 봇에게 알려줄 만큼만 들고 있는다. 전체 기록은 AgentRun 에 있다 */
+const KEEP_FINISHED = 5;
+
 /** 능력 검증 → 실행 → 예외 격리 → 로그 저장 → AgentResult 반환 */
 @Injectable()
 export class AgentRunner {
   /** 프로세스 메모리. 봇을 껐다 켜면 실행도 함께 사라지므로 저장하지 않는다 */
   private readonly jobs = new Set<RunningJob>();
 
+  private finished: FinishedJob[] = [];
+
   constructor(private readonly runlog: RunLogService) {}
 
   /** 시작한 순서 */
   running(): RunningJob[] {
     return [...this.jobs];
+  }
+
+  /** 끝난 순서. 이 프로세스가 켜진 뒤의 것만 */
+  recent(): FinishedJob[] {
+    return [...this.finished];
   }
 
   async run<I, O>(
@@ -54,7 +72,7 @@ export class AgentRunner {
       request: requestOf(ctx.input),
       startedAt,
     };
-    this.jobs.add(job);
+    if (!agent.unlisted) this.jobs.add(job);
     try {
       result = await agent.run(ctx);
     } catch (e) {
@@ -69,6 +87,17 @@ export class AgentRunner {
     } finally {
       this.jobs.delete(job);
     }
+
+    if (!agent.unlisted)
+      this.finished = [
+        ...this.finished,
+        {
+          ...job,
+          endedAt: new Date(),
+          ok: result.ok,
+          result: (result.error ?? result.summary).slice(0, 500),
+        },
+      ].slice(-KEEP_FINISHED);
 
     // 3) 로그 저장 — F유형(학습도우미봇)의 유일한 입력원
     await this.saveLog(agent, ctx, triggerLabel, result, startedAt);

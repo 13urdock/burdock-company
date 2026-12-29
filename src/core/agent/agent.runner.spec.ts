@@ -41,6 +41,7 @@ describe('AgentRunner.running', () => {
         now: new Date(running[0].startedAt.getTime() + 5 * 60_000),
         capabilities: '',
         running: jobs,
+        recent: runner.recent(),
         carried: null,
         summary: null,
       });
@@ -48,9 +49,11 @@ describe('AgentRunner.running', () => {
       '- 블로그 "쓰기 경제": 5분 전 시작, 아직 안 끝남',
     );
 
-    fail(new Error('x'));
+    fail(new Error('출처가 없음'));
     await done;
     expect(runner.running()).toEqual([]);
-    expect(prompt([])).toContain('- 없음');
+    expect(prompt([])).toMatch(
+      /- 블로그 "쓰기 경제": \d분 전 실패\. 출처가 없음/,
+    );
   });
 });

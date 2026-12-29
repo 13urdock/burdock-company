@@ -20,6 +20,39 @@ export interface ExtractedResearch {
 }
 
 /**
+ * 출처(citation)가 필요한 웹 검색 도구.
+ * 이 버전의 기본값은 모델이 코드로 검색하고 걸러 낸 출력만 읽는 방식이라, 답에 citation 이 안 붙을 수 있다.
+ * 'direct' 로 모델이 검색 결과를 직접 읽게 한다. 대신 입력 토큰을 더 쓴다.
+ */
+export function webSearchTool(
+  maxUses: number,
+): Anthropic.Messages.WebSearchTool20260318 {
+  return {
+    type: 'web_search_20260318',
+    name: 'web_search',
+    max_uses: maxUses,
+    allowed_callers: ['direct'],
+  };
+}
+
+/** 검색이 어떻게 됐는지 한 줄. 출처가 없을 때 이유를 가려내는 데 쓴다 */
+export function describeSearch(
+  ex: ExtractedResearch,
+  searches: number,
+  stopReason: string | null,
+): string {
+  return [
+    `검색 ${searches}회`,
+    `검색 결과 ${ex.sources.length + ex.seenOnly.length}개`,
+    `답에 인용된 출처 ${ex.sources.length}개`,
+    ex.searchErrors.length ? `검색 오류 ${ex.searchErrors.join(', ')}` : '',
+    `끝난 이유 ${stopReason}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
  * web_search 를 쓴 응답 블록들 → 요약 + 번호 붙은 출처.
  * 출처는 LLM 이 쓴 글이 아니라 API 가 붙여 준 citation(url) 에서만 만든다 = 출처를 지어낼 수 없다.
  */
