@@ -17,7 +17,7 @@ describe('기본값 (흩어져 있던 때와 같은 값)', () => {
     expect(s.server).toEqual({ port: 3000, databaseUrl: 'file:./dev.db' });
     expect(s.llm.model).toBe('claude-sonnet-5');
     expect(s.discord.askTimeoutMs).toBe(60_000);
-    expect(s.discord.alertDedupeMs).toBe(600_000);
+    expect(s.alerts.dedupeMs).toBe(600_000);
     expect(s.notion.maxQueryPages).toBe(500);
     expect(s.reflection).toEqual({
       askTimeoutMs: 600_000,
@@ -55,6 +55,7 @@ describe('기본값 (흩어져 있던 때와 같은 값)', () => {
     });
     expect(s.learning).toEqual({ cron: '30 23 * * *', maxTokens: 8000 });
     expect(s.conversation).toEqual({
+      sharedKey: 'main',
       idleMs: 7_200_000,
       compactAt: 24,
       keepRaw: 12,
@@ -123,6 +124,10 @@ describe('.env 값 읽기', () => {
     const { s, reader } = build({ CODING_TIMEOUT_MIN: '30분' });
     expect(s.coding.timeoutMs).toBe(1_800_000);
     expect(reader.problems).toHaveLength(1);
+  });
+  it('대화 기억은 지금까지 쓰던 #메인 채널 ID 로 이어진다', () => {
+    const { s } = build({ DISCORD_CHANNEL_MAIN: '123' });
+    expect(s.conversation.sharedKey).toBe('123');
   });
   it('NOTION_DB_* 는 값이 있는 것만 모은다', () => {
     const { s } = build({ NOTION_DB_STUDY: 'x', NOTION_DB_WEEKLY: '' });

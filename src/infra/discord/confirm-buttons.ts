@@ -6,39 +6,27 @@ import {
   Message,
   MessageCreateOptions,
 } from 'discord.js';
-import { settings } from '../../config/settings';
+
+/** 답장(reply)과 새 글(send) 양쪽에 쓸 수 있는 부분만 */
+export type Post = Pick<MessageCreateOptions, 'content' | 'components'>;
 
 export type ConfirmResult = 'yes' | 'no' | 'timeout';
 
 /**
- * 버튼 메시지를 어디에 올릴지. 기존(답장)은 message.reply,
- * 라우터 경유(주제 채널)는 channel.send 로 올린다.
+ * 버튼 메시지를 어디에 올릴지 (답장 또는 주제 채널의 새 글)
  */
 export interface ButtonTarget {
-  post(payload: MessageCreateOptions): Promise<Message>;
+  post(payload: Post): Promise<Message>;
   /** 이 사람이 누른 것만 받는다 */
   userId: string;
 }
 
-/** 받은 메시지에 답장하는 기존 방식 */
-export function replyTarget(message: Message): ButtonTarget {
-  return {
-    post: (payload) => message.reply(payload as any),
-    userId: message.author.id,
-  };
-}
-
-function isMessage(x: Message | ButtonTarget): x is Message {
-  return x instanceof Message;
-}
-
 /** Yes/No 버튼을 달아 질문하고, 명령을 보낸 사람이 누를 때까지 기다린다. */
 export async function askYesNo(
-  where: Message | ButtonTarget,
+  target: ButtonTarget,
   text: string,
-  timeoutMs = settings.discord.askTimeoutMs,
+  timeoutMs: number,
 ): Promise<ConfirmResult> {
-  const target = isMessage(where) ? replyTarget(where) : where;
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId('yes')
@@ -69,12 +57,11 @@ export async function askYesNo(
 
 /** 버튼 N개(최대 25개)로 선택지를 보여주고 고른 값을 반환. 타임아웃이면 null. */
 export async function askChoice(
-  where: Message | ButtonTarget,
+  target: ButtonTarget,
   text: string,
   options: string[],
-  timeoutMs = settings.discord.askTimeoutMs,
+  timeoutMs: number,
 ): Promise<string | null> {
-  const target = isMessage(where) ? replyTarget(where) : where;
   const buttons = options
     .slice(0, 25)
     .map((label, i) =>

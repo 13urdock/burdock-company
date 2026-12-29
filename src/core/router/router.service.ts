@@ -1,26 +1,25 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { Message, SendableChannels } from 'discord.js';
+import { Injectable, Logger } from '@nestjs/common';
 import { AgentRegistry } from '../agent/agent.registry';
 import { AgentRunner } from '../agent/agent.runner';
-import { Agent, AgentContext, CommandInput } from '../agent/agent.types';
-import { Channel } from '../channel/channel.types';
-import { DiscordInteractiveChannel } from '../channel/discord-interactive.channel';
-import { DiscordTopicChannel } from '../channel/discord-topic.channel';
-import { getDay } from '../time/day-boundary';
+import { Agent, CommandInput } from '../agent/agent.types';
+import { agentContext } from '../agent/agent-context';
+import type { IncomingMessage } from '../io/io.types';
 import { EntriesService } from '../../shared/entries/entries.service';
 import { AlertNotifier } from './alert-notifier';
 import { CapabilityGapService } from './capability-gap.service';
 import { ConversationService } from '../conversation/conversation.service';
 import { TurnLike } from '../conversation/conversation.policy';
-import { ChatInput } from '../../agents/chat/chat.agent';
+import type { ChatInput } from '../../agents/chat/chat.agent';
 import { IntentClassifier } from './intent-classifier';
 import { agentTopic, describeCapabilities } from './route-table';
 import { Classification, TopicKey } from './router.types';
-import { describeTopicChannels, loadTopicChannelIds } from './topic-channels';
 import { settings } from '../../config/settings';
 
 /** 대화 기억을 비우는 명령 (라우터가 직접 처리) */
 export const RESET_COMMAND = '!새대화';
+
+/** #메인 대화 기억의 이름표. 모든 화면이 같은 값을 쓴다 → Discord 에서 하던 말을 웹에서 이어 간다 */
+const MEMORY_KEY = settings.conversation.sharedKey;
 
 /**
  * 사용자 쪽 사정으로 끝난 실패 — #알림 으로 보내지 않는다 (스팸 필터, 하네스 규약 10).
@@ -54,9 +53,8 @@ const TOPIC_LABEL: Record<TopicKey, string> = {
  * 결과는 주제 채널에 올리고, #메인 에는 한 줄 포인터 + 링크만 남긴다.
  */
 @Injectable()
-export class RouterService implements OnModuleInit {
+export class RouterService {
   private readonly logger = new Logger('Router');
-  private readonly ids = loadTopicChannelIds();
 
   constructor(
     private readonly registry: AgentRegistry,
@@ -68,31 +66,19 @@ export class RouterService implements OnModuleInit {
     private readonly conversations: ConversationService,
   ) {}
 
-  onModuleInit() {
-    this.logger.log(
-      this.ids.main
-        ? `라우터 켜짐 — ${describeTopicChannels(this.ids)}`
-        : '라우터 꺼짐 (DISCORD_CHANNEL_MAIN 없음) — 기존 동작만 사용',
-    );
-  }
-
-  isMain(channelId: string): boolean {
-    return !!this.ids.main && channelId === this.ids.main;
-  }
-
-  async handle(message: Message): Promise<void> {
-    const text = message.content.trim();
+  async handle(message: IncomingMessage): Promise<void> {
+    const text = message.text.trim();
     if (!text) return;
 
     // 0) 대화 기억 리셋은 라우터 자신의 명령 (봇이 아니라 core 기능)
     if (text === RESET_COMMAND) {
       const closed = await this.conversations
-        .reset(message.channelId)
+        .reset(MEMORY_KEY)
         .catch((e: any) => {
           this.logger.warn(`대화 리셋 실패: ${e?.message ?? e}`);
           return null;
         });
-      await message.reply(
+      await message.reply.send(
         closed === null
           ? '대화 기억을 비우지 못했어. 로그를 확인해줘.'
           : '대화 기억을 비웠어. 새로 시작하자.',
@@ -102,7 +88,7 @@ export class RouterService implements OnModuleInit {
 
     // 대화 기억: 세션을 열고(필요하면 새로) 이번 메시지를 기록한다.
     // 실패해도 라우터는 계속 동작한다 — 기억 없이 단발로 처리할 뿐.
-    const mem = await this.openMemory(message.channelId, text);
+    const mem = await this.openMemory(text);
 
     // 1) 명령어는 결정적으로 처리 (LLM 비용·오분류 없음)
     const matched = this.registry.matchCommand(text);
@@ -131,7 +117,7 @@ export class RouterService implements OnModuleInit {
         '무슨 요청인지 분류를 못 했어. 잠시 후 다시 보내거나 !명령어로 보내줘.',
         mem,
       ).catch(() => {});
-      await this.alerts.notify(message.client, `라우터 분류 실패: ${msg}`);
+      await this.alerts.notify(`라우터 분류 실패: ${msg}`);
       return;
     }
     this.logger.log(
@@ -170,12 +156,9 @@ export class RouterService implements OnModuleInit {
   // --- 대화 기억 ---
 
   /** 세션 열기 + 직전 대화 꺼내기 + 이번 메시지 기록. 실패하면 null (기억 없이 진행) */
-  private async openMemory(
-    channelId: string,
-    text: string,
-  ): Promise<Memory | null> {
+  private async openMemory(text: string): Promise<Memory | null> {
     try {
-      const conv = await this.conversations.current(channelId);
+      const conv = await this.conversations.current(MEMORY_KEY);
       const w = await this.conversations.window(conv.id);
       const history = w.turns.slice(-settings.conversation.classifierTurns);
       const turn = await this.conversations.addTurn(conv.id, 'user', text);
@@ -194,8 +177,12 @@ export class RouterService implements OnModuleInit {
   }
 
   /** #메인 에 답하고, 그 답도 기억에 남긴다 (다음 메시지의 맥락이 됨) */
-  private async say(message: Message, text: string, mem: Memory | null) {
-    await message.reply(text);
+  private async say(
+    message: IncomingMessage,
+    text: string,
+    mem: Memory | null,
+  ) {
+    await message.reply.send(text);
     if (mem)
       await this.conversations
         .addTurn(mem.conversationId, 'assistant', text)
@@ -207,33 +194,36 @@ export class RouterService implements OnModuleInit {
   // --- 처리 방식별 ---
 
   /** chat 의도 → 대화 봇. 봇이 답장과 답변 기록까지 한다 */
-  private async runChat(message: Message, text: string, mem: Memory | null) {
+  private async runChat(
+    message: IncomingMessage,
+    text: string,
+    mem: Memory | null,
+  ) {
     const agent = this.registry.get('chat');
     if (!agent) {
-      await message.reply('대화 봇이 등록돼 있지 않아 (AgentsModule 확인).');
+      await message.reply.send(
+        '대화 봇이 등록돼 있지 않아 (AgentsModule 확인).',
+      );
       return;
     }
-    const capabilities = describeCapabilities(this.classifier.routes);
-    const ctx: AgentContext<ChatInput> = {
-      userId: message.author.id,
-      input: {
-        conversationId: mem?.conversationId ?? null,
-        text,
-        capabilities,
-      },
-      channel: new DiscordInteractiveChannel(message),
-      day: getDay(new Date()),
-      now: () => new Date(),
-      log: (m) => this.logger.log(`[chat] ${m}`),
+    const input: ChatInput = {
+      conversationId: mem?.conversationId ?? null,
+      text,
+      capabilities: describeCapabilities(this.classifier.routes),
     };
+    const ctx = agentContext(agent, this.logger, {
+      userId: message.userId,
+      input,
+      channel: message.reply,
+    });
     const result = await this.runner.run(agent, ctx, 'router:chat');
     if (!result.ok && result.error) {
-      await this.alerts.notify(message.client, `대화 봇 실패: ${result.error}`);
+      await this.alerts.notify(`대화 봇 실패: ${result.error}`);
     }
   }
 
   private async runAgent(
-    message: Message,
+    message: IncomingMessage,
     agent: Agent<any, any>,
     args: string,
     topic: TopicKey,
@@ -242,46 +232,40 @@ export class RouterService implements OnModuleInit {
     mem: Memory | null,
     text?: string,
   ) {
-    const target = await this.resolveTopic(message, topic);
-    let channel: Channel;
+    const target = await message.openTopic(topic);
+    let channel = message.reply; // 주제 자리가 없으면 #메인 에서 그대로
     if (target) {
-      const tc = new DiscordTopicChannel(target, message.author.id);
-      await tc.send(`📥 #메인 요청: ${summary}`);
+      await target.send(`📥 #메인 요청: ${summary}`);
       await this.say(
         message,
-        `${agent.name}은(는) <#${target.id}> 에서 진행할게 → ${tc.firstUrl ?? ''}`,
+        `${agent.name}은(는) ${target.label} 에서 진행할게 → ${target.firstUrl ?? ''}`,
         mem,
       );
-      channel = tc;
-    } else {
-      channel = new DiscordInteractiveChannel(message); // 주제 채널 없으면 #메인 에서 그대로
+      channel = target;
     }
 
-    const ctx: AgentContext<CommandInput> = {
-      userId: message.author.id,
-      input: { args, text },
+    const input: CommandInput = { args, text };
+    const ctx = agentContext(agent, this.logger, {
+      userId: message.userId,
+      input,
       channel,
-      day: getDay(new Date()),
-      now: () => new Date(),
-      log: (m) => this.logger.log(`[${agent.id}] ${m}`),
-    };
+    });
     const result = await this.runner.run(agent, ctx, triggerLabel);
     // 사용자 쪽 사정(타임아웃·해석 불가)은 알림 대상이 아님
     if (!result.ok && result.error && !USER_SIDE_ERRORS.has(result.error)) {
       await this.alerts.notify(
-        message.client,
         `${agent.name} 실패: ${result.summary} (${result.error})`,
       );
     }
   }
 
   private async handleGap(
-    message: Message,
+    message: IncomingMessage,
     c: Classification,
     topic: TopicKey,
     mem: Memory | null,
   ) {
-    const target = await this.resolveTopic(message, topic);
+    const target = await message.openTopic(topic);
     if (!target) {
       await this.say(
         message,
@@ -292,8 +276,8 @@ export class RouterService implements OnModuleInit {
     }
     const url = await this.gap.handle(
       {
-        userId: message.author.id,
-        text: message.content,
+        userId: message.userId,
+        text: message.text,
         classification: c,
         sourceUrl: message.url,
       },
@@ -301,29 +285,8 @@ export class RouterService implements OnModuleInit {
     );
     await this.say(
       message,
-      `아직 처리할 코드가 없는 요청이라 <#${target.id}> 에 접수해뒀어 → ${url}`,
+      `아직 처리할 코드가 없는 요청이라 ${target.label} 에 접수해뒀어 → ${url}`,
       mem,
     );
-  }
-
-  /** 주제 채널을 가져온다. 설정이 없거나 #메인 자신이거나 못 보내는 채널이면 null */
-  private async resolveTopic(
-    message: Message,
-    topic: TopicKey,
-  ): Promise<SendableChannels | null> {
-    const id = this.ids[topic];
-    if (!id || id === message.channelId) return null;
-    try {
-      const ch = await message.client.channels.fetch(id);
-      if (ch?.isSendable()) return ch;
-      this.logger.warn(
-        `#${TOPIC_LABEL[topic]} 채널에 보낼 수 없음 (권한/종류 확인)`,
-      );
-    } catch (e: any) {
-      this.logger.warn(
-        `#${TOPIC_LABEL[topic]} 채널 조회 실패: ${e?.message ?? e}`,
-      );
-    }
-    return null;
   }
 }

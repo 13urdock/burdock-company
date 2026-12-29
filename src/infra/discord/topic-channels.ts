@@ -1,5 +1,5 @@
 import { settings } from '../../config/settings';
-import { TOPICS, TopicKey } from './router.types';
+import { TOPICS, TopicKey } from '../../core/router/router.types';
 
 export type TopicChannelIds = Partial<Record<TopicKey, string>>;
 

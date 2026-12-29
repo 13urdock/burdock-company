@@ -48,7 +48,7 @@ const syntax = (except = []) => [
 ];
 
 const SDKS = [
-  ['discord.js', 'infra/discord 나 core/channel 에서만 쓴다. 봇은 ctx.channel 로 말한다.'],
+  ['discord.js', 'infra/discord 에서만 쓴다. 봇은 ctx.channel 로, 코어는 core/io 의 IncomingMessage·OutletHub 로 말한다.'],
   ['@notionhq/client', 'infra/notion 의 NotionService 를 쓴다.'],
   ['@nestjs/config', '설정은 src/config/settings.ts 하나로 읽는다.'],
   ['dotenv', '.env 는 src/config/settings.ts 만 읽는다.'],
@@ -56,7 +56,13 @@ const SDKS = [
   ['@anthropic-ai/sdk', 'infra/llm 의 LlmService 를 쓴다.'],
 ];
 
-/** @param {string[]} [except] */
+// 화면(입출력)은 코어를 부르지만 코어는 화면을 모른다. 웹 어댑터가 생기면 여기에 추가한다
+const SCREENS = {
+  group: ['**/infra/discord', '**/infra/discord/**'],
+  message: '화면 코드는 여기서 부르지 않는다. 코어와 봇은 어떤 화면에서 쓰이는지 몰라야 웹에서도 쓸 수 있다 (core/io/io.types.ts).',
+};
+
+/** @param {string[]} [except] SDK 이름, 또는 'screens' */
 const imports = (except = []) => [
   'error',
   {
@@ -65,6 +71,7 @@ const imports = (except = []) => [
       message,
       allowTypeImports: name === '@anthropic-ai/sdk',
     })),
+    patterns: except.includes('screens') ? [] : [SCREENS],
   },
 ];
 
@@ -98,18 +105,10 @@ export default tseslint.config(
     ],
     rules: { 'no-restricted-syntax': syntax(['json']) },
   },
-  { files: ['src/infra/discord/**', 'src/core/channel/**'], rules: { [IMPORTS]: imports(['discord.js']) } },
+  { files: ['src/infra/discord/**'], rules: { [IMPORTS]: imports(['discord.js']) } },
   { files: ['src/config/settings.ts'], rules: { [IMPORTS]: imports(['dotenv']) } },
   { files: ['src/infra/notion/**'], rules: { [IMPORTS]: imports(['@notionhq/client']) } },
   { files: ['src/infra/llm/**'], rules: { [IMPORTS]: imports(['@anthropic-ai/sdk']) } },
   { files: ['src/watchers/crypto/**'], rules: { [IMPORTS]: imports(['ccxt']) } },
-  {
-    // 정리 대상(4단계): 라우터가 Discord 메시지를 직접 다룬다. 새 파일을 여기에 추가하지 않는다
-    files: [
-      'src/core/router/alert-notifier.ts',
-      'src/core/router/capability-gap.service.ts',
-      'src/core/router/router.service.ts',
-    ],
-    rules: { [IMPORTS]: imports(['discord.js']) },
-  },
+  { files: ['src/app.module.ts'], rules: { [IMPORTS]: imports(['screens']) } }, // 화면을 앱에 연결하는 유일한 곳
 );

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { SendableChannels } from 'discord.js';
+import type { TopicChannel } from '../io/io.types';
 import { Classification } from './router.types';
 
 export interface CapabilityGap {
@@ -20,9 +20,9 @@ export interface CapabilityGap {
 @Injectable()
 export class CapabilityGapService {
   /** 접수 카드를 올리고 그 메시지 링크를 반환 */
-  async handle(gap: CapabilityGap, target: SendableChannels): Promise<string> {
+  async handle(gap: CapabilityGap, target: TopicChannel): Promise<string> {
     const { intent, summary } = gap.classification;
-    const sent = await target.send(
+    await target.send(
       [
         `🧩 **아직 처리할 코드가 없는 요청** (${intent})`,
         `요청: ${summary || '(요약 없음)'}`,
@@ -32,6 +32,6 @@ export class CapabilityGapService {
         '_다음 단계에서 이 자리에 작업 명세 + 승인 버튼이 붙을 예정이에요._',
       ].join('\n'),
     );
-    return sent.url;
+    return target.firstUrl ?? '';
   }
 }

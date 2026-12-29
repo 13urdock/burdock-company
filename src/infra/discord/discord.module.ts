@@ -1,22 +1,9 @@
 import { Module } from '@nestjs/common';
+import { IoModule } from '../../core/io/io.module';
 import { DiscordGateway } from './discord.gateway';
-import { DiscordScheduler } from './discord.scheduler';
-import { DiscordEventDispatcher } from './discord.event-dispatcher';
-import { EventsModule } from '../../core/events/events.module';
-import { EntriesModule } from '../../shared/entries/entries.module';
-import { AgentsModule } from '../../core/agent/agents.module';
-import { RouterModule } from '../../core/router/router.module';
-import { StateModule } from '../../core/state/state.module';
 
 @Module({
-  imports: [
-    EntriesModule,
-    AgentsModule,
-    RouterModule,
-    StateModule,
-    EventsModule,
-  ],
-  providers: [DiscordGateway, DiscordScheduler, DiscordEventDispatcher],
-  exports: [DiscordGateway],
+  imports: [IoModule],
+  providers: [DiscordGateway],
 })
 export class DiscordModule {}

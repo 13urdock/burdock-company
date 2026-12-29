@@ -11,7 +11,7 @@ export const BUILTIN_INTENTS = [
 ] as const;
 export type Intent = string;
 
-/** 결과가 올라가는 주제 채널. 실제 ID 는 settings.discord.channels. */
+/** 결과가 올라가는 주제 채널. 실제 자리는 화면마다 다르다 (Discord 는 settings.discord.channels). */
 export const TOPICS = [
   'main',
   'reflection',
@@ -26,6 +26,15 @@ export type TopicKey = (typeof TOPICS)[number];
 
 export function isTopicKey(v: string): v is TopicKey {
   return (TOPICS as readonly string[]).includes(v);
+}
+
+/** 사람이 부르지 않은 실행의 결과가 갈 자리. 선언이 없으면 null (화면이 대신할 곳을 고른다) */
+export function outputTopic(agent: {
+  route?: { topic: string };
+  outputTopic?: string;
+}): TopicKey | null {
+  const topic = agent.route?.topic ?? agent.outputTopic;
+  return topic && isTopicKey(topic) ? topic : null;
 }
 
 export interface Classification {

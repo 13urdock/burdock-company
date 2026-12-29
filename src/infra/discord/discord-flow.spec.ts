@@ -1,16 +1,11 @@
 jest.mock('../prisma/prisma.service', () => ({ PrismaService: class {} }));
 import { Logger } from '@nestjs/common';
-import type { Message } from 'discord.js';
 import { settings } from '../../config/settings';
-import { AlertNotifier } from '../../core/router/alert-notifier';
-import { CapabilityGapService } from '../../core/router/capability-gap.service';
-import { IntentClassifier } from '../../core/router/intent-classifier';
-import { RouterService } from '../../core/router/router.service';
-import { ActiveConversationService } from '../../core/state/active-conversation.service';
-import { DiscordEventDispatcher } from './discord.event-dispatcher';
-import { DiscordGateway } from './discord.gateway';
-import { DiscordScheduler } from './discord.scheduler';
-import { FakeDiscord, fakeCore } from './discord-flow.harness';
+import { wireCore } from '../../core/io/core.harness';
+import { FakeDiscord } from './discord-flow.harness';
+import { toIncoming } from './discord-incoming';
+import { DiscordOutlet } from './discord.outlet';
+import { loadTopicChannelIds } from './topic-channels';
 
 /**
  * Discord 에서 보이는 동작 전체의 기록. 스냅숏은 입출력을 분리하기 전 코드로 만들었다.
@@ -28,57 +23,15 @@ Object.assign(settings.discord.channels, {
 
 function setup(broken: string[] = []) {
   const discord = new FakeDiscord(broken);
-  const { log } = discord;
-  const core = fakeCore(log);
-  const active = new ActiveConversationService();
-  const router = new RouterService(
-    core.registry,
-    core.runner,
-    new IntentClassifier(core.llm as never, core.registry),
-    core.entries as never,
-    new CapabilityGapService(),
-    new AlertNotifier(),
-    core.conversations as never,
-  );
-  const gateway = new DiscordGateway(
-    core.entries as never,
-    core.registry,
-    core.runner,
-    router,
-    active,
-  );
-  Object.defineProperty(gateway, 'client', { value: discord.client });
-  const receive = (m: Message) =>
-    (
-      gateway as unknown as { handleMessage(m: Message): Promise<void> }
-    ).handleMessage(m);
-  let publish: (e: object, dropped: number) => Promise<void>;
-  const dispatcher = new DiscordEventDispatcher(
-    core.registry,
-    core.runner,
-    gateway,
-    { subscribe: (fn: typeof publish) => (publish = fn) } as never,
-    { start: () => log.push('감시자 시작') } as never,
-  );
-  const scheduler = new DiscordScheduler(core.registry, core.runner, gateway);
+  const core = wireCore(discord.log);
+  const ids = loadTopicChannelIds();
+  core.outlets.register(new DiscordOutlet(discord.client as never, ids));
   return {
     discord,
-    log,
-    active,
+    log: discord.log,
     ...core,
     say: (channel: string, text: string) =>
-      receive(discord.message(channel, text)),
-    startEvents: () => dispatcher.onApplicationBootstrap(),
-    publish: (e: object, dropped = 0) =>
-      publish({ key: 'k', source: 't', at: new Date(), ...e }, dropped),
-    fire: () => {
-      const { agent, trigger } = core.registry.schedules()[0];
-      return (
-        scheduler as unknown as {
-          fire(a: unknown, t: unknown): Promise<void>;
-        }
-      ).fire(agent, trigger);
-    },
+      core.inbox.receive(toIncoming(discord.message(channel, text), ids)),
   };
 }
 

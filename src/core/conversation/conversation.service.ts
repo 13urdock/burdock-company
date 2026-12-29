@@ -27,7 +27,9 @@ export interface ConversationWindow {
 }
 
 /**
- * 대화 기억 (core 인프라). 어느 봇의 것도 아니고, 채널 단위로 대화를 저장·불러온다.
+ * 대화 기억 (core 인프라). 어느 봇의 것도 아니고, 이름표(key)별로 대화를 저장·불러온다.
+ * #메인 의 이름표는 settings.conversation.sharedKey 하나라서 모든 화면이 같은 대화를 본다.
+ * DB 칸 이름이 channelId 인 것은 처음에 Discord 채널 ID 로만 저장했기 때문이다.
  *
  * - LLM 은 stateless 라서, 이어지는 대화 = "저장해 둔 대화를 매번 다시 보내기".
  * - 이 서비스는 그 저장과 "얼마나 보낼지"(window, 압축, 세션 경계)만 책임진다.
@@ -44,12 +46,12 @@ export class ConversationService {
   ) {}
 
   /**
-   * 채널의 진행 중 세션을 돌려준다. 없거나 만료(2시간 무응답 / 5AM 경계)면
+   * key 의 진행 중 세션을 돌려준다. 없거나 만료(2시간 무응답 / 5AM 경계)면
    * 이전 세션을 닫고 새로 만든다. 이전 세션 내용은 한 줄 요약으로 이어받는다.
    */
-  async current(channelId: string, now = new Date()) {
+  async current(key: string, now = new Date()) {
     const open = await this.prisma.conversation.findFirst({
-      where: { channelId, closedAt: null },
+      where: { channelId: key, closedAt: null },
       orderBy: { id: 'desc' },
     });
     if (open && !isSessionExpired(open.lastAt, now)) return open;
@@ -66,7 +68,7 @@ export class ConversationService {
       );
     }
     return this.prisma.conversation.create({
-      data: { channelId, carried, startedAt: now, lastAt: now },
+      data: { channelId: key, carried, startedAt: now, lastAt: now },
     });
   }
 
@@ -155,9 +157,9 @@ export class ConversationService {
   }
 
   /** !새대화 — 진행 중 세션을 이어받기 없이 닫는다 */
-  async reset(channelId: string): Promise<boolean> {
+  async reset(key: string): Promise<boolean> {
     const r = await this.prisma.conversation.updateMany({
-      where: { channelId, closedAt: null },
+      where: { channelId: key, closedAt: null },
       data: { closedAt: new Date() },
     });
     return r.count > 0;

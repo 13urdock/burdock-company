@@ -19,6 +19,11 @@ const MIN = 60 * SEC;
 const HOUR = 60 * MIN;
 
 export function buildSettings(env: EnvReader) {
+  const mainChannel = env.id(
+    'DISCORD_CHANNEL_MAIN',
+    '#메인 — 자연어 입력. 라우터가 의도를 나눈다',
+    true,
+  );
   return {
     /** 하루의 시작(시). 회고·기록·대화 세션이 모두 이 시각에 날이 바뀐다 */
     dayStartHour: 5,
@@ -50,11 +55,7 @@ export function buildSettings(env: EnvReader) {
         '기본 채널 (주제 채널과 #알림 이 비었을 때)',
       ),
       channels: {
-        main: env.id(
-          'DISCORD_CHANNEL_MAIN',
-          '#메인 — 자연어 입력. 라우터가 의도를 나눈다',
-          true,
-        ),
+        main: mainChannel,
         reflection: env.id('DISCORD_CHANNEL_REFLECTION', '#회고', true),
         dev: env.id('DISCORD_CHANNEL_DEV', '#개발 — !코딩, 접수 카드', true),
         research: env.id('DISCORD_CHANNEL_RESEARCH', '#리서치 — !리서치', true),
@@ -69,10 +70,13 @@ export function buildSettings(env: EnvReader) {
           'Notion 변화 알림 (비우면 #알림 으로)',
         ),
       },
-      /** #알림 에 같은 문구를 다시 보내지 않는 시간 */
-      alertDedupeMs: 10 * MIN,
       /** 따로 정하지 않은 버튼 질문의 대기 시간 */
       askTimeoutMs: 60 * SEC,
+    },
+
+    alerts: {
+      /** #알림 에 같은 문구를 다시 보내지 않는 시간 */
+      dedupeMs: 10 * MIN,
     },
 
     notion: {
@@ -174,6 +178,11 @@ export function buildSettings(env: EnvReader) {
 
     /** #메인 라우터와 이어지는 대화 */
     conversation: {
+      /**
+       * 대화 기억의 이름표. 모든 화면이 함께 쓴다 (Discord #메인 = 웹 대시보드).
+       * 이미 이 값으로 저장된 대화가 있어서 #메인 채널 ID 를 그대로 쓴다. 바꾸면 이전 대화가 끊긴다
+       */
+      sharedKey: mainChannel ?? 'main',
       /** 이만큼 아무 말이 없으면 새 세션 */
       idleMs: 2 * HOUR,
       /** 원문(요약 안 된) 턴이 이만큼 쌓이면 압축 시작 */

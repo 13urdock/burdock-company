@@ -5,19 +5,13 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { schedule, validate, ScheduledTask } from 'node-cron';
-import { AgentRegistry } from '../../core/agent/agent.registry';
-import { AgentRunner } from '../../core/agent/agent.runner';
-import {
-  Agent,
-  AgentContext,
-  ScheduleTrigger,
-} from '../../core/agent/agent.types';
-import { DiscordPushChannel } from '../../core/channel/discord-push.channel';
-import { getDay } from '../../core/time/day-boundary';
-import { loadTopicChannelIds } from '../../core/router/topic-channels';
-import { DiscordGateway } from './discord.gateway';
-import { pushChannelIdFor } from './topic-target';
 import { settings } from '../../config/settings';
+import { agentContext } from '../agent/agent-context';
+import { AgentRegistry } from '../agent/agent.registry';
+import { AgentRunner } from '../agent/agent.runner';
+import type { Agent, ScheduleTrigger } from '../agent/agent.types';
+import { outputTopic } from '../router/router.types';
+import { OutletHub } from './outlet-hub';
 
 /** 스케줄로 실행될 때의 입력. 봇은 scheduled 를 보고 "알릴 게 없으면 조용히" 등을 정한다 */
 export interface ScheduleInput {
@@ -28,22 +22,19 @@ export interface ScheduleInput {
 
 /**
  * 스케줄 트리거 실행기. 봇 파일의 { kind: 'schedule', cron } 선언을 읽어 크론 작업으로 건다.
- * 결과는 그 봇의 주제 채널(route.topic)로 push (되묻기 불가 = oneway 채널).
- * Discord 로그인이 끝난 뒤에 시작한다 (그 전엔 보낼 채널이 없음).
+ * 결과는 그 봇의 주제 자리(route.topic)로 push (되묻기 불가 = oneway 채널).
+ * 화면이 하나라도 연결된 뒤에 시작한다 (그 전엔 보낼 곳이 없음).
  */
 @Injectable()
-export class DiscordScheduler
-  implements OnApplicationBootstrap, OnModuleDestroy
-{
+export class AgentScheduler implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Scheduler');
   private readonly tasks: ScheduledTask[] = [];
-  private readonly topicIds = loadTopicChannelIds();
   private readonly timezone = settings.scheduler.timezone;
 
   constructor(
     private readonly registry: AgentRegistry,
     private readonly runner: AgentRunner,
-    private readonly gateway: DiscordGateway,
+    private readonly outlets: OutletHub,
   ) {}
 
   onApplicationBootstrap() {
@@ -51,9 +42,7 @@ export class DiscordScheduler
       this.logger.log('스케줄러 꺼짐 (SCHEDULER_DISABLED=1)');
       return;
     }
-    const client = this.gateway.client;
-    if (client.isReady()) this.start();
-    else client.once('clientReady', () => this.start());
+    this.outlets.whenReady(() => this.start());
   }
 
   async onModuleDestroy() {
@@ -85,16 +74,13 @@ export class DiscordScheduler
 
   /** 한 회차 실행. 예외는 Runner 가 격리하지만, 채널 준비 실패까지 여기서 잡는다 */
   private async fire(agent: Agent<any, any>, trigger: ScheduleTrigger) {
-    const channelId = pushChannelIdFor(agent, this.topicIds);
     const slot = trigger.label ?? trigger.cron;
-    const ctx: AgentContext<ScheduleInput> = {
+    const input: ScheduleInput = { args: '', scheduled: true, slot };
+    const ctx = agentContext(agent, this.logger, {
       userId: 'scheduler',
-      input: { args: '', scheduled: true, slot },
-      channel: new DiscordPushChannel(this.gateway.client, channelId),
-      day: getDay(new Date()),
-      now: () => new Date(),
-      log: (m) => this.logger.log(`[${agent.id}] ${m}`),
-    };
+      input,
+      channel: this.outlets.push(outputTopic(agent)),
+    });
     try {
       await this.runner.run(agent, ctx, `schedule:${slot}`);
     } catch (e: any) {
