@@ -5,7 +5,8 @@ Annie 의 요청을 읽고, 코딩 에이전트(Claude Code)에게 넘길 작업
 규칙:
 - 요청에 없는 기능을 보태지 않는다. 애매한 부분은 assumptions 에 "이렇게 가정함" 으로 적는다.
 - 파일 경로는 아래 파일 목록에 있는 것만 "수정" 대상으로 쓴다. 새 파일은 "새 파일" 이라고 표시한다.
-- 검증은 실제로 돌릴 수 있는 명령으로 (예: node node_modules/typescript/bin/tsc --noEmit, npx jest <파일>).
+- \`npm run check\` (타입·린트·테스트·빌드·부팅)는 봇이 항상 직접 돌린다. verify 에는 그것 말고 이 기능만 확인하는 명령을 적는다.
+- 검증은 실제로 돌릴 수 있는 명령으로 (예: npx jest <파일>).
 - 한국어. 짧게.
 
 JSON 만 출력. 코드펜스·설명 금지.
@@ -109,9 +110,10 @@ export function buildCodingPrompt(
   spec: Spec,
   request: string,
   branch: string,
+  base: string,
 ): string {
   return `너는 이 저장소(daily-agent)에서 아래 명세를 구현하는 코딩 에이전트다. 사람은 지금 지켜보지 않는다. 끝까지 혼자 진행한다.
-지금 작업 브랜치: ${branch} (git worktree). main 에는 손대지 않는다. push 하지 않는다.
+지금 작업 브랜치: ${branch} (git worktree, ${base} 에서 시작). 다른 브랜치에는 손대지 않는다. push 하지 않는다.
 
 <Annie_원문_요청>
 ${request}
@@ -125,6 +127,8 @@ ${JSON.stringify(spec, null, 2)}
 - CLAUDE.md 의 규칙을 따른다 (배선까지가 한 단위, standalone 검증 우선, 커밋 메시지는 영어).
 - 명세 범위 밖의 리팩터링은 하지 않는다.
 - 다 되면 명세의 검증 명령을 실제로 돌리고 결과를 확인한다. 실패하면 고친다.
+- 완료는 \`npm run check\` 통과로 정한다. 네가 끝내면 봇이 직접 다시 돌리고, 실패하면 오류를 돌려받는다. 그러니 끝내기 전에 직접 돌려서 통과시킨다.
+- 통과시키려고 검사 규칙(scripts/check, eslint·tsconfig 설정, jest 설정)을 바꾸거나 테스트를 지우지 않는다. 그러면 완료로 치지 않는다. 규칙이 틀렸다고 생각하면 보고서에 적는다.
 - 끝나면 변경을 커밋한다 (영어 커밋 메시지). ${REPORT_PATH} 는 커밋하지 않는다.
 - .env, 키 파일은 읽거나 출력하지 않는다.
 
@@ -151,4 +155,18 @@ ${JSON.stringify(spec, null, 2)}
 ## 6. 검증
 (실행한 명령과 결과 요약)
 ## 7. 남은 일·위험`;
+}
+
+/** 검사가 실패했을 때 같은 대화에 이어서 보내는 말 */
+export function buildFixPrompt(output: string, tampered: string[]): string {
+  return [
+    '봇이 `npm run check` 를 직접 돌렸는데 아직 완료가 아니다. 고치고, 다시 돌려 통과를 확인하고, 커밋한다.',
+    tampered.length
+      ? `검사 규칙이나 테스트를 건드렸다. 원래대로 되돌리고 코드를 고쳐서 통과시킨다:\n${tampered.map((t) => `- ${t}`).join('\n')}`
+      : '',
+    `<검사_출력>\n${output}\n</검사_출력>`,
+    `${REPORT_PATH} 의 디버깅 기록과 검증도 실제로 한 일에 맞게 고친다.`,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }

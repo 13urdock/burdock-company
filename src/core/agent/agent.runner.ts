@@ -1,12 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { Agent, AgentContext, AgentResult } from './agent.types';
 import { RunLogService } from '../runlog/runlog.service';
-import { errorMessage } from '../../shared/unknown';
+import { errorMessage, isRecord, toText } from '../../shared/unknown';
+
+/** 지금 돌고 있는 실행 하나 */
+export interface RunningJob {
+  agentId: string;
+  name: string;
+  /** 무엇을 시켰나. 원문 앞부분 */
+  request: string;
+  startedAt: Date;
+}
 
 /** 능력 검증 → 실행 → 예외 격리 → 로그 저장 → AgentResult 반환 */
 @Injectable()
 export class AgentRunner {
+  /** 프로세스 메모리. 봇을 껐다 켜면 실행도 함께 사라지므로 저장하지 않는다 */
+  private readonly jobs = new Set<RunningJob>();
+
   constructor(private readonly runlog: RunLogService) {}
+
+  /** 시작한 순서 */
+  running(): RunningJob[] {
+    return [...this.jobs];
+  }
 
   async run<I, O>(
     agent: Agent<I, O>,
@@ -31,6 +48,13 @@ export class AgentRunner {
 
     // 2) 실행 + 예외 격리 (한 봇의 예외가 Discord 클라이언트를 죽이지 않게)
     let result: AgentResult<O>;
+    const job: RunningJob = {
+      agentId: agent.id,
+      name: agent.name,
+      request: requestOf(ctx.input),
+      startedAt,
+    };
+    this.jobs.add(job);
     try {
       result = await agent.run(ctx);
     } catch (e) {
@@ -42,6 +66,8 @@ export class AgentRunner {
         error: message,
       };
       await ctx.channel.send(`${agent.name} 오류: ${message}`).catch(() => {});
+    } finally {
+      this.jobs.delete(job);
     }
 
     // 3) 로그 저장 — F유형(학습도우미봇)의 유일한 입력원
@@ -64,4 +90,12 @@ export class AgentRunner {
       ctx.log(`실행 로그 저장 실패: ${errorMessage(e)}`);
     }
   }
+}
+
+function requestOf(input: unknown): string {
+  if (!isRecord(input)) return '';
+  return (toText(input.text) || toText(input.args))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
 }

@@ -19,6 +19,8 @@
 - [ ] 12. API 없는 사이트 다루기 — 브라우저 자동화, 고정 대기 대신 결과로 성공 판정, 가짜 화면으로 검증 (`infra/naver/`, `agents/blog/`)
 - [ ] 13. LLM 출력 검증 반복 — 생성과 판정 분리, 구조화된 출력, 어긋난 것만 되돌려 주기, 끝내는 조건 (`agents/blog/blog.writer.ts`, `shared/blog/draft-rules.ts`)
 - [ ] 14. 오래 걸리는 대화 — 기다리는 프로그램과 이벤트마다 깨어나는 프로그램, 상태를 밖에 저장하기, 놓친 이벤트 따라잡기 (`agents/blog/blog.post-flow.ts`, `infra/discord/discord-forum.ts`)
+- [ ] 15. 에이전트의 말 대신 종료 코드로 완료 판정하기 — 검증자와 작업자 분리, 되먹임 고리, 검사 규칙을 바꿔서 통과하는 것 막기 (`agents/coding/coding.agent.ts` 의 `implement`, `worktree.ts` 의 `gateChanges`)
+- [ ] 16. 네트워크가 끊길 때 — 제한 시간, 재시도가 겹쳐 곱해지는 문제, 다시 물을 오류와 그만둘 오류 (`infra/llm/llm.service.ts` 의 `send`)
 
 ## 세션 기록
 

@@ -10,23 +10,30 @@ import {
 } from '../../core/agent/agent.types';
 import { ActiveConversationService } from '../../core/state/active-conversation.service';
 import { LlmService } from '../../infra/llm/llm.service';
+import { CHECK_SCRIPT, CheckResult, runCheck } from './check';
 import { runClaudeCode } from './claude-code.runner';
 import {
   REPORT_PATH,
   SPEC_SYSTEM_PROMPT,
   Spec,
   buildCodingPrompt,
+  buildFixPrompt,
   buildSpecUserMessage,
   formatSpec,
   validateSpec,
 } from './coding.prompt';
+import { Outcome, formatOutcome, whyNotDone } from './coding.report';
 import {
   Worktree,
   commitLeftovers,
   createWorktree,
+  existsAt,
+  gateChanges,
   listRepoFiles,
   readReport,
+  resolveBase,
   summarizeBranch,
+  uncommittedFiles,
 } from './worktree';
 import { settings } from '../../config/settings';
 import { errorMessage } from '../../shared/unknown';
@@ -35,7 +42,7 @@ export const CODING_ROUTE: AgentRoute = {
   intent: 'code',
   topic: 'dev',
   capability:
-    '이 봇(daily-agent) 저장소에 기능 추가·수정 코딩. 작업 명세 카드 → Annie 승인 → PC 의 Claude Code 가 새 브랜치에서 구현·커밋 → 결과 보고 (main 머지는 Annie 가 직접). PC·봇이 켜져 있을 때만.',
+    '이 봇(daily-agent) 저장소에 기능 추가·수정 코딩. 작업 명세 카드 → Annie 승인 → PC 의 Claude Code 가 새 브랜치에서 구현·커밋 → 봇이 검사(npm run check)를 직접 돌려 통과해야 완료 → 결과 보고 (머지는 Annie 가 직접). PC·봇이 켜져 있을 때만.',
 };
 
 const APPROVE = '승인';
@@ -56,11 +63,16 @@ export interface CodingOutput {
   turns?: number | null;
   durationMs?: number;
   permissionDenials?: number;
+  base?: string;
+  /** 봇이 직접 돌린 검사의 PASS/FAIL 표 */
+  check?: string;
+  fixRounds?: number;
 }
 
 /**
  * 코딩 스킬 (감독자). 직접 코드를 고치지 않는다:
- *  명세(LLM) → 승인(버튼) → 워크트리 → claude -p (자식 프로세스) → 남은 변경 커밋 → 보고
+ *  명세(LLM) → 승인(버튼) → 워크트리 → claude -p (자식 프로세스) → 남은 변경 커밋 → npm run check → 보고
+ * 완료는 Claude Code 의 말이 아니라 봇이 직접 돌린 검사로 정한다. 실패하면 오류를 돌려주고 다시 시킨다.
  * 한 번에 한 작업만 (같은 저장소를 두 에이전트가 동시에 만지지 않게).
  */
 @Injectable()
@@ -99,9 +111,20 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
       return { ok: false, summary: '다른 작업 진행 중', error: 'BAD_INPUT' };
     }
     const repo = process.cwd();
+    const base = await resolveBase(repo);
+    if (!(await existsAt(repo, base, CHECK_SCRIPT))) {
+      await ctx.channel.send(
+        `\`${base}\` 브랜치에는 검사(\`npm run check\`)가 없어서 완료했는지 판정할 수 없어. 시작하지 않을게.\n검사가 있는 브랜치에서 봇을 켜거나 \`.env\` 의 \`CODING_BASE_BRANCH\` 를 바꿔줘.`,
+      );
+      return {
+        ok: false,
+        summary: `${base} 에 검사가 없음`,
+        error: 'BAD_INPUT',
+      };
+    }
 
     // 1) 명세 → 승인 (고치기 최대 2번)
-    const files = await listRepoFiles(repo).catch(
+    const files = await listRepoFiles(repo, base).catch(
       () => '(파일 목록을 못 읽음)',
     );
     const feedback: string[] = [];
@@ -121,7 +144,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
           : [APPROVE, CANCEL];
       const a = await ctx.channel.ask({
         type: 'choice',
-        question: `${formatSpec(spec)}\n\n이대로 PC 에서 구현할까? (새 브랜치에서 작업, main 은 안 건드려)`,
+        question: `${formatSpec(spec)}\n\n이대로 PC 에서 구현할까? (\`${base}\` 에서 새 브랜치를 만들어 작업해. \`${base}\` 는 안 건드려)`,
         options,
         timeoutMs: settings.coding.approveTimeoutMs,
       });
@@ -172,96 +195,135 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
     this.running = spec.title;
     let wt: Worktree | undefined;
     try {
-      wt = await createWorktree(repo, spec.slug, ctx.day.dateString);
+      wt = await createWorktree(repo, base, spec.slug, ctx.day.dateString);
+      const uncommitted = await uncommittedFiles(repo).catch(() => []);
       await ctx.channel.send(
-        `▶️ 시작: 브랜치 \`${wt.branch}\`\n폴더: \`${wt.path}\`\n최대 ${this.timeoutMs / 60_000}분. 끝나면 여기에 보고할게.`,
+        [
+          `▶️ 시작: 브랜치 \`${wt.branch}\` (\`${base}\` 에서 시작)`,
+          `폴더: \`${wt.path}\``,
+          uncommitted.length
+            ? `⚠️ 커밋 안 한 변경 ${uncommitted.length}개 파일은 빠져 있어.`
+            : '',
+          `최대 ${this.timeoutMs / 60_000}분. 끝나면 여기에 보고할게.`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
       );
+      const outcome = await this.implement(ctx, wt, spec, request);
+      await ctx.channel.send(formatOutcome(outcome, spec, wt, repo));
+
+      const { run, check } = outcome;
+      const problem = whyNotDone(outcome);
+      return {
+        ok: !problem,
+        summary: `코딩 ${problem ? '완료 아님' : '완료'}: ${spec.title} (${wt.branch})`,
+        data: {
+          request,
+          spec,
+          branch: wt.branch,
+          base,
+          worktree: wt.path,
+          result: run.result,
+          report: outcome.report,
+          commits: outcome.commits,
+          diffstat: outcome.diffstat,
+          costUsd: run.costUsd,
+          turns: run.turns,
+          durationMs: run.durationMs,
+          permissionDenials: run.permissionDenials,
+          check: check?.table,
+          fixRounds: outcome.fixRounds,
+        },
+        artifacts: [{ kind: 'git-branch', ref: wt.branch }],
+        error: run.timedOut ? 'CODING_TIMEOUT' : (problem ?? undefined),
+      };
+    } finally {
+      this.running = null;
+    }
+  }
+
+  /** Claude Code 실행 → 커밋 → 검사. 실패하면 오류를 돌려주고 다시 (횟수와 전체 시간 안에서) */
+  private async implement(
+    ctx: AgentContext<CommandInput>,
+    wt: Worktree,
+    spec: Spec,
+    request: string,
+  ): Promise<Outcome> {
+    const started = Date.now();
+    const { maxFixRounds, checkTimeoutMs } = settings.coding;
+    let prompt = buildCodingPrompt(spec, request, wt.branch, wt.base);
+    let resume: string | null = null;
+    let turns = 0;
+    let denials = 0;
+    let leftovers = false;
+    let commitError: string | null = null;
+    let tampered: string[] = [];
+    let check: CheckResult | null = null;
+
+    for (let round = 0; ; round++) {
       const run = await runClaudeCode({
         cwd: wt.path,
-        prompt: buildCodingPrompt(spec, request, wt.branch),
-        timeoutMs: this.timeoutMs,
-        onSpawn: (pid) => ctx.log(`claude 시작 pid=${pid}`),
+        prompt,
+        resume,
+        timeoutMs: this.timeoutMs - (Date.now() - started),
+        onSpawn: (pid) => ctx.log(`claude 시작 pid=${pid} (${round + 1}번째)`),
       });
+      turns += run.turns ?? 0;
+      denials += run.permissionDenials;
       ctx.log(
         `claude 종료 code=${run.exitCode} ok=${run.ok} timeout=${run.timedOut} turns=${run.turns}`,
       );
 
-      // 3) 결과 모으기 — 실패한 실행도 남은 변경은 브랜치에 커밋해 둔다 (작업물 보존)
-      const leftovers = await commitLeftovers(wt, spec.title).catch((e) => {
-        ctx.log(`남은 변경 커밋 실패: ${errorMessage(e)}`);
-        return false;
-      });
-      const { commits, diffstat } = await summarizeBranch(wt).catch(() => ({
-        commits: '',
-        diffstat: '',
-      }));
-      const report = readReport(wt, REPORT_PATH);
-      const data: CodingOutput = {
-        request,
-        spec,
-        branch: wt.branch,
-        worktree: wt.path,
-        result: run.result,
-        report,
-        commits,
-        diffstat,
-        costUsd: run.costUsd,
-        turns: run.turns,
-        durationMs: run.durationMs,
-        permissionDenials: run.permissionDenials,
-      };
+      // 실패한 실행도 남은 변경은 브랜치에 커밋해 둔다 (작업물 보존)
+      try {
+        leftovers = (await commitLeftovers(wt, spec.title)) || leftovers;
+        commitError = null;
+      } catch (e) {
+        commitError = errorMessage(e);
+      }
 
-      const status = run.timedOut
-        ? `⏱️ 시간 초과 (${this.timeoutMs / 60_000}분)로 중단했어. 그때까지의 변경은 브랜치에 남겼어.`
-        : !run.ok
-          ? `❌ Claude Code 가 결과를 못 돌려줬어 (exit ${run.exitCode}).\n\`\`\`\n${run.stderrTail.slice(-600)}\n\`\`\``
-          : run.isError
-            ? '⚠️ Claude Code 가 오류로 끝났어. 아래 마지막 메시지를 봐줘.'
-            : '✅ 끝났어.';
+      const finished = run.ok && !run.isError;
+      if (finished) {
+        check = await runCheck(wt.path, checkTimeoutMs);
+        tampered = await gateChanges(wt);
+        ctx.log(`검사 ${check.ok ? '통과' : '실패'} ${tampered.join(', ')}`);
+      }
+      const passed = check?.ok && !tampered.length;
+      const timeLeft = this.timeoutMs - (Date.now() - started);
+      if (
+        !finished ||
+        !check ||
+        passed ||
+        round >= maxFixRounds ||
+        timeLeft < checkTimeoutMs
+      ) {
+        const { commits, diffstat } = await summarizeBranch(wt).catch(() => ({
+          commits: '',
+          diffstat: '',
+        }));
+        return {
+          run: {
+            ...run,
+            turns,
+            permissionDenials: denials,
+            durationMs: Date.now() - started,
+          },
+          check,
+          tampered,
+          fixRounds: round,
+          commits,
+          diffstat,
+          leftovers,
+          commitError,
+          report: readReport(wt, REPORT_PATH),
+        };
+      }
+
       await ctx.channel.send(
-        [
-          `${status} **${spec.title}**`,
-          run.result
-            ? `> ${run.result.slice(0, 1200).replace(/\n/g, '\n> ')}`
-            : '',
-          commits
-            ? `**커밋**\n\`\`\`\n${commits.slice(0, 800)}\n\`\`\``
-            : '**커밋 없음** (바뀐 게 없어)',
-          diffstat
-            ? `**변경 파일**\n\`\`\`\n${diffstat.slice(-900)}\n\`\`\``
-            : '',
-          leftovers
-            ? '_에이전트가 커밋 안 한 변경을 봇이 `wip:` 커밋으로 남겼어._'
-            : '',
-          run.permissionDenials
-            ? `_허용 목록 밖이라 거부된 도구 호출 ${run.permissionDenials}번 (보고서 확인)_`
-            : '',
-          report
-            ? `보고서: \`${wt.path}\\${REPORT_PATH.replace('/', '\\')}\` (#학습 \`!학습\` 에서 풀어서 설명해줄게)`
-            : '_보고서 파일이 없어._',
-          `_턴 ${run.turns ?? '?'} · ${Math.round(run.durationMs / 60_000)}분${run.costUsd != null ? ` · 비용 추정 $${run.costUsd.toFixed(2)}` : ''}_`,
-          commits
-            ? `**확인 후 머지 (PowerShell, ${repo})**\n\`\`\`\ngit diff main...${wt.branch}\ngit merge --no-ff ${wt.branch}\ngit worktree remove "${wt.path}"\n\`\`\``
-            : '',
-        ]
-          .filter(Boolean)
-          .join('\n\n'),
+        `검사를 통과하지 못해서 고치라고 돌려보냈어 (${round + 1}/${maxFixRounds}).\n\`\`\`\n${check.table || check.output.slice(-600)}\n\`\`\``,
       );
-
-      const ok = run.ok && !run.isError && !run.timedOut;
-      return {
-        ok,
-        summary: `코딩 ${ok ? '완료' : '실패'}: ${spec.title} (${wt.branch})`,
-        data,
-        artifacts: [{ kind: 'git-branch', ref: wt.branch }],
-        error: ok
-          ? undefined
-          : run.timedOut
-            ? 'CODING_TIMEOUT'
-            : run.result.slice(0, 300) || `exit ${run.exitCode}`,
-      };
-    } finally {
-      this.running = null;
+      prompt = buildFixPrompt(check.output, tampered);
+      resume = run.sessionId;
     }
   }
 }

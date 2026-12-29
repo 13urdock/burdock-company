@@ -1,5 +1,5 @@
 import * as dotenv from 'dotenv';
-import { Env, EnvReader } from './env-reader';
+import { Env, EnvReader, withoutBotEnv } from './env-reader';
 
 /**
  * ★ 설정은 전부 여기 있다. 시간·횟수·모델·채널·DB 를 바꾸려면 이 파일이나 .env 만 고친다.
@@ -89,6 +89,14 @@ export function buildSettings(env: EnvReader) {
       /** OpenAI 호환 API. 이름은 LLM_PROVIDERS 에 적는 이름 */
       compatible: compatibleProviders(env),
       compatibleTimeoutMs: 2 * MIN,
+      /** Claude 요청 하나의 최대 시간. 넘으면 끊고 connectionRetries 만큼 다시 보낸다 */
+      requestTimeoutMs: 10 * MIN,
+      /** 답을 받다가 연결이 끊겼을 때 처음부터 다시 보내는 횟수 */
+      connectionRetries: 1,
+      /** 호출하는 쪽이 따로 정하지 않았을 때의 답 길이 한도 */
+      defaultMaxTokens: 8000,
+      /** 답이 한도에서 잘리면 한 번 더 물을 때의 한도 (원래 한도의 4배와 비교해 큰 쪽) */
+      truncatedMaxTokens: 8000,
     },
 
     discord: {
@@ -239,17 +247,20 @@ export function buildSettings(env: EnvReader) {
       timeoutMs:
         env.number('CODING_TIMEOUT_MIN', 30, '!코딩 한 번의 최대 시간(분)') *
         MIN,
-      baseBranch: env.text(
+      baseBranch: env.id(
         'CODING_BASE_BRANCH',
-        'main',
-        '!코딩 이 새 브랜치를 만들 때 출발점',
+        '!코딩 이 새 브랜치를 만들 때 출발점. 비우면 지금 봇이 도는 브랜치',
       ),
       claudeBin: env.text('CLAUDE_CODE_BIN', 'claude', 'claude 실행 파일'),
       approveTimeoutMs: 30 * MIN,
       reviseTimeoutMs: 10 * MIN,
       /** 명세 고치기 최대 횟수 */
       maxRevisions: 2,
-      specMaxTokens: 2000,
+      specMaxTokens: 8000,
+      /** npm run check 한 번의 최대 시간 */
+      checkTimeoutMs: 5 * MIN,
+      /** 검사가 실패하면 Claude Code 에게 고치라고 돌려보내는 최대 횟수 */
+      maxFixRounds: 2,
     },
 
     /** !학습 + 밤 자동 설명 */
@@ -379,14 +390,21 @@ export const SCRIPT_KEYS: [key: string, about: string][] = [
 
 // .env 를 여기서 읽는다 → settings 를 쓰는 파일은 로드 순서를 신경 쓸 필요가 없다.
 // 이미 있는 환경 변수는 덮어쓰지 않는다. 테스트는 PC 의 .env 에 흔들리지 않게 읽지 않는다.
-if (process.env.NODE_ENV !== 'test') dotenv.config({ quiet: true });
+const inFile =
+  process.env.NODE_ENV === 'test'
+    ? undefined
+    : dotenv.config({ quiet: true }).parsed;
 
 const reader = new EnvReader(process.env);
 export const settings: Settings = buildSettings(reader);
 export const envKeys = reader.keys;
 export const settingsProblems = reader.problems;
 
-/** 자식 프로세스(claude CLI 등)에 넘길 환경 변수. 지금 환경 전부 + extra */
+/**
+ * 자식 프로세스(claude CLI, 검사)에 넘길 환경 변수. 봇의 설정과 비밀 값은 빼고 넘긴다.
+ * ANTHROPIC_API_KEY 가 있으면 `claude -p` 는 구독 대신 항상 그 키로 과금한다
+ */
 export function childEnv(extra: Env = {}): NodeJS.ProcessEnv {
-  return { ...process.env, ...extra };
+  const botKeys = [...envKeys.map((k) => k.key), ...Object.keys(inFile ?? {})];
+  return { ...withoutBotEnv(process.env, botKeys), ...extra };
 }

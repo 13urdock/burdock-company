@@ -1,4 +1,4 @@
-import { validateSpec } from './coding.prompt';
+import { buildCodingPrompt, validateSpec } from './coding.prompt';
 import { parseLastJson } from './claude-code.runner';
 import { branchName } from './worktree';
 
@@ -35,5 +35,17 @@ describe('coding', () => {
   });
   it('브랜치 이름', () => {
     expect(branchName('add-x', '2026-12-10')).toBe('bot/20261210-add-x');
+  });
+  it('지시에 출발점과 완료 기준이 들어간다', () => {
+    const spec = validateSpec({
+      title: 'T',
+      slug: 'x',
+      goal: 'G',
+      changes: ['c'],
+      acceptance: ['a'],
+    });
+    const p = buildCodingPrompt(spec, '요청', 'bot/x', 'feat/now');
+    expect(p).toContain('feat/now 에서 시작');
+    expect(p).toContain('완료는 `npm run check` 통과로 정한다');
   });
 });

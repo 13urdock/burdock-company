@@ -102,3 +102,17 @@ export class EnvReader {
     return v;
   }
 }
+
+const SECRET_NAME = /(_|^)(KEY|TOKEN|SECRET|PASSWORD)$/i;
+
+/** 봇의 설정(botKeys)과 이름이 비밀 값처럼 생긴 것을 뺀 환경. CLAUDE_CODE_* 는 claude 로그인에 쓰여서 남긴다 */
+export function withoutBotEnv(env: Env, botKeys: string[]): Env {
+  const drop = new Set(botKeys.map((k) => k.toUpperCase()));
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) =>
+        key.toUpperCase().startsWith('CLAUDE_CODE_') ||
+        !(drop.has(key.toUpperCase()) || SECRET_NAME.test(key)),
+    ),
+  );
+}

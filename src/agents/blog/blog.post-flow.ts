@@ -161,14 +161,28 @@ export class BlogPostFlow {
     again?: { name: string; style: Work['style'] },
   ): Promise<WriteOutcome> {
     const today = ctx.day.dateString;
-    const research = await this.writer.research(topic, today);
-    const plan = await this.writer.plan({ topic, note: '', research, today });
+    // 멈추면 어디서 멈췄는지 글에 남도록, 단계가 끝날 때마다 걸린 시간을 적는다
+    let mark = Date.now();
+    const took = () => {
+      const sec = Math.round((Date.now() - mark) / 1000);
+      mark = Date.now();
+      return sec < 60 ? `${sec}초` : `${Math.round(sec / 60)}분`;
+    };
+    const research = await step('자료 찾기', () =>
+      this.writer.research(topic, today),
+    );
     await post.send(
-      `${describePlan(plan, research.sources)}\n\n✍️ 이 기획으로 원고를 쓰고 있어.`,
+      `자료 ${research.sources.length}개를 찾았어 (${took()}). 기획을 짜고 있어.`,
+    );
+    const plan = await step('기획', () =>
+      this.writer.plan({ topic, note: '', research, today }),
+    );
+    await post.send(
+      `${describePlan(plan, research.sources)}\n\n✍️ 기획이 끝났어 (${took()}). 이대로 원고를 쓰고 있어.`,
     );
     const style = again?.style ?? styleFor(nextTurn(), !!plan.experience);
-    const written = await this.writer.write({ plan, style, today }, (m) =>
-      ctx.log(m),
+    const written = await step('원고 쓰기', () =>
+      this.writer.write({ plan, style, today }, (m) => ctx.log(m)),
     );
     const work: Work = {
       today,
@@ -205,6 +219,17 @@ export class BlogPostFlow {
         .trim(),
     );
     return waiting(name, work);
+  }
+}
+
+/** 실패하면 어느 단계였는지 오류에 붙인다 */
+async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    throw new Error(`${name} 단계에서 멈췄어. ${errorMessage(e)}`, {
+      cause: e,
+    });
   }
 }
 

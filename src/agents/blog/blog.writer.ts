@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { settings } from '../../config/settings';
-import { LlmService } from '../../infra/llm/llm.service';
+import { LlmConnectionError, LlmService } from '../../infra/llm/llm.service';
 import { extractResearch } from '../../infra/llm/web-sources';
 import { mergeDraft, plain, PostDraft } from '../../shared/blog/draft';
 import {
@@ -186,6 +186,7 @@ export class BlogWriter {
           maxTokens,
         );
       } catch (e) {
+        if (e instanceof LlmConnectionError) throw e;
         last = e;
       }
     }

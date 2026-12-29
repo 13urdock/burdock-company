@@ -75,6 +75,7 @@ async function main() {
         conversationId: conv.id,
         text,
         capabilities: '- (테스트: 기능 목록 생략)',
+        running: [],
       },
       channel,
       day: getDay(new Date()),

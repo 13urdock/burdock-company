@@ -46,6 +46,10 @@ export const ALLOWED_TOOLS = [
   'Bash(npx jest*)',
   'Bash(npm run build*)',
   'Bash(npm test*)',
+  'Bash(npm run check*)',
+  'Bash(npm run settings*)',
+  'Bash(npx eslint*)',
+  'Bash(npx prettier*)',
   'Bash(npx prisma generate*)',
 ];
 
@@ -54,6 +58,8 @@ export async function runClaudeCode(opts: {
   prompt: string;
   timeoutMs: number;
   bin?: string;
+  /** 앞 실행의 sessionId. 있으면 그 대화를 이어서 한다 */
+  resume?: string | null;
   onSpawn?: (pid: number | undefined) => void;
 }): Promise<ClaudeRunResult> {
   const bin = opts.bin ?? settings.coding.claudeBin;
@@ -66,6 +72,7 @@ export async function runClaudeCode(opts: {
     'dontAsk',
     '--allowedTools',
     ALLOWED_TOOLS.join(','),
+    ...(opts.resume ? ['--resume', opts.resume] : []),
   ];
   const started = Date.now();
 
@@ -151,7 +158,7 @@ export function parseLastJson(out: string): Record<string, unknown> | null {
   }
 }
 
-function killTree(pid: number | undefined) {
+export function killTree(pid: number | undefined) {
   if (!pid) return;
   if (process.platform === 'win32') {
     spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {

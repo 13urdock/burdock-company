@@ -46,12 +46,14 @@ describe('기본값 (흩어져 있던 때와 같은 값)', () => {
     });
     expect(s.coding).toEqual({
       timeoutMs: 1_800_000,
-      baseBranch: 'main',
+      baseBranch: undefined,
       claudeBin: 'claude',
       approveTimeoutMs: 1_800_000,
       reviseTimeoutMs: 600_000,
       maxRevisions: 2,
-      specMaxTokens: 2000,
+      specMaxTokens: 8000,
+      checkTimeoutMs: 300_000,
+      maxFixRounds: 2,
     });
     expect(s.learning).toEqual({ cron: '30 23 * * *', maxTokens: 8000 });
     expect(s.conversation).toEqual({

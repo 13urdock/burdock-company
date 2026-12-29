@@ -8,6 +8,8 @@ import {
 } from 'fs';
 import { join, resolve } from 'path';
 import { settings } from '../../config/settings';
+import { parseJsonLoose } from '../../infra/llm/json-parse';
+import { isRecord } from '../../shared/unknown';
 
 /**
  * 코딩 작업용 git worktree. 작업마다 새 브랜치 + 별도 폴더 → main 작업 폴더(봇이 도는 곳)는 안 건드린다.
@@ -16,6 +18,7 @@ import { settings } from '../../config/settings';
 export interface Worktree {
   branch: string;
   path: string;
+  /** 출발점이 된 브랜치. 합칠 곳도 여기다 */
   base: string;
 }
 
@@ -60,12 +63,74 @@ async function freeBranch(repo: string, wanted: string): Promise<string> {
     if (!existing.has(`${wanted}-${i}`)) return `${wanted}-${i}`;
 }
 
+/** 새 브랜치의 출발점: CODING_BASE_BRANCH, 비어 있으면 지금 체크아웃된 브랜치 */
+export async function resolveBase(repo: string): Promise<string> {
+  if (settings.coding.baseBranch) return settings.coding.baseBranch;
+  const current = (await git(repo, ['branch', '--show-current'])).trim();
+  return current || (await git(repo, ['rev-parse', 'HEAD'])).trim();
+}
+
+export function existsAt(
+  repo: string,
+  ref: string,
+  file: string,
+): Promise<boolean> {
+  return git(repo, ['cat-file', '-e', `${ref}:${file}`]).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** 커밋 안 한 변경. 새 브랜치는 커밋에서 시작하므로 여기 있는 것은 빠진다 */
+export async function uncommittedFiles(repo: string): Promise<string[]> {
+  const out = await git(repo, ['diff', '--name-only', 'HEAD']);
+  return out.split('\n').filter(Boolean);
+}
+
+/** 검사를 약하게 만들 수 있는 파일. 바뀌었으면 통과해도 완료로 치지 않고 사람이 본다 */
+const GATE_FILE =
+  /^(scripts\/check\/|eslint[^/]*\.mjs$|tsconfig[^/]*\.json$|\.claude\/settings|\.github\/workflows\/)/;
+
+export async function gateChanges(wt: Worktree): Promise<string[]> {
+  const out = await git(wt.path, [
+    'diff',
+    '--name-status',
+    '-M',
+    `${wt.base}...HEAD`,
+  ]);
+  const found: string[] = [];
+  let packageChanged = false;
+  for (const line of out.split('\n')) {
+    const [status, ...paths] = line.split('\t');
+    if (paths.some((p) => GATE_FILE.test(p))) found.push(paths.join(' → '));
+    else if (status === 'D' && paths[0].endsWith('.spec.ts'))
+      found.push(`${paths[0]} 삭제`);
+    if (paths.includes('package.json')) packageChanged = true;
+  }
+  if (packageChanged) {
+    const [before, after] = await Promise.all(
+      [wt.base, 'HEAD'].map(async (ref) =>
+        gateConfig(await git(wt.path, ['show', `${ref}:package.json`])),
+      ),
+    );
+    if (before !== after) found.push('package.json 의 jest·check 설정');
+  }
+  return found;
+}
+
+function gateConfig(packageJson: string): string {
+  const p = parseJsonLoose(packageJson);
+  if (!isRecord(p)) return '';
+  const scripts = isRecord(p.scripts) ? p.scripts : {};
+  return JSON.stringify([p.jest, scripts.check]);
+}
+
 export async function createWorktree(
   repo: string,
+  base: string,
   slug: string,
   date: string,
 ): Promise<Worktree> {
-  const base = settings.coding.baseBranch;
   const branch = await freeBranch(repo, branchName(slug, date));
   const path = resolve(
     repo,
@@ -139,20 +204,25 @@ export function readReport(wt: Worktree, rel: string): string | null {
   return existsSync(p) ? readFileSync(p, 'utf-8') : null;
 }
 
-/** 명세 작성용: src·scripts·prisma 파일 목록 */
-export async function listRepoFiles(repo: string): Promise<string> {
+/** 명세 작성용: 출발점(base)에 있는 파일 목록. 개인 글(src/blog)은 뺀다 */
+export async function listRepoFiles(
+  repo: string,
+  base: string,
+): Promise<string> {
   const out = await git(repo, [
-    'ls-files',
+    'ls-tree',
+    '-r',
+    '--name-only',
+    base,
+    '--',
     'src',
     'scripts',
     'prisma',
     'docs',
-    '--',
-    ':!src/blog',
   ]);
   return out
     .split('\n')
-    .filter((f) => f && !f.includes('/blog/') && !f.endsWith('.bak'))
+    .filter((f) => f && !f.startsWith('src/blog/') && !f.endsWith('.bak'))
     .slice(0, 400)
     .join('\n');
 }

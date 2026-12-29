@@ -59,18 +59,36 @@
 | 블로그는 `scripts/` 의 별도 도구 | `!블로그` 봇. #메인에서만 쓰고 터미널은 같은 봇의 다른 화면 | `NAVER_BLOG_AUTOMATION.md` (12-29) |
 | 글쓰기 규칙은 프롬프트로 지시 | 셀 수 있는 규칙은 코드가 세고 어긋난 것만 모델에게 돌려준다. 프롬프트는 셀 수 없는 것만 | `src/shared/blog/draft-rules.ts` (12-29) |
 | 봇은 답을 기다리며 멈춰 있는다 (`Channel.ask`) | 며칠 걸리는 대화는 게시판 글로. 댓글마다 `post` 트리거로 봇을 새로 깨우고 상태는 파일에서 읽는다 | `blog.post-flow.ts`, `discord-forum.ts` (12-29) |
+| `!코딩` 은 `main` 에서 시작하고, 끝났는지는 Claude Code 의 보고를 믿음 | 지금 봇이 도는 브랜치에서 시작. 봇이 `npm run check` 를 직접 돌려 통과해야 완료 | 아래 "코딩 봇이 완료를 정하는 법" (12-29) |
 | 이벤트는 BullMQ + Redis | 앱 안의 EventBus + 폴링 감시자 | 웹훅은 나중 (12-17) |
 
 ## 계획에 없었는데 추가된 하네스
 
 | 부품 | 하는 일 | 위치 |
 |---|---|---|
+| 진행 중 목록 | 지금 도는 작업을 대화 봇에게 알려준다 (`AgentRunner.running()`) | `core/agent/agent.runner.ts` |
 | Router | 의도 분류, 주제 채널로 전달, 담당 봇이 없으면 접수 카드 | `core/router` |
 | 대화 기억 | 이어지는 대화, 요약 압축, 새벽 5시·2시간 세션 경계 | `core/conversation` |
 | 이벤트 비서 | 감시자(코인, Notion) → 이벤트 → 봇 | `core/events`, `watchers` |
-| 코딩 봇 | 명세 승인 → 별도 작업 폴더에서 `claude -p` | `agents/coding` |
+| 코딩 봇 | 명세 승인 → 별도 작업 폴더에서 `claude -p` → 봇이 검사 → 실패하면 돌려보냄 | `agents/coding` |
 | 검사 명령 | `npm run check`: 타입·금지 규칙·린트·테스트·빌드·부팅 | `scripts/check`, `eslint.guard.config.mjs` |
 | 설정 한곳 | 값·설명·기본값·`.env.example` 의 출처 | `src/config` |
+
+## 코딩 봇이 완료를 정하는 법
+
+1. 출발점은 지금 체크아웃된 브랜치 (`CODING_BASE_BRANCH` 로 바꿀 수 있음). 커밋 안 한 변경은 들어가지 않는다. 검사 스크립트가 없는 브랜치면 시작하지 않는다
+2. `claude -p` 가 끝나면 남은 변경을 커밋하고, **봇이** 그 폴더에서 `scripts/check/run.mjs` 를 돌린다
+3. 실패하면 출력을 같은 대화에 돌려보낸다 (`settings.coding.maxFixRounds` 번까지)
+4. 완료 = 종료 코드 0 + 커밋 있음 + 검사 규칙과 테스트를 건드리지 않음 (`gateChanges`). 하나라도 아니면 "완료 아님" 이고 머지 명령을 주지 않는다
+
+자식 프로세스에는 봇의 설정과 비밀 값을 넘기지 않는다 (`childEnv`). `ANTHROPIC_API_KEY` 가 있으면 `claude -p` 가 항상 그 키로 과금하기 때문이다.
+그래서 PC 에서 `claude` 로그인이 되어 있어야 한다.
+
+## Claude 요청이 끊기거나 잘릴 때 (`infra/llm/llm.service.ts`)
+
+- 스트림으로 받고, 요청 하나는 `settings.llm.requestTimeoutMs` 를 넘지 못한다. 받다가 끊기면 `connectionRetries` 번 다시 보내고 `LlmConnectionError` 로 끝낸다. 이 오류는 위에서 다시 묻지 않는다
+- 답이 `max_tokens` 에서 잘리면 한도를 늘려 한 번 더 묻는다. 모델이 생각하는 토큰도 이 한도에 들어간다
+- 요청마다 걸린 시간과 출력 토큰을 콘솔 로그에 남긴다
 
 ## 설계에 있지만 아직 없는 것
 
