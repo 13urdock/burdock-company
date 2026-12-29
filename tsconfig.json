@@ -16,11 +16,9 @@
     "baseUrl": "./",
     "incremental": true,
     "skipLibCheck": true,
-    "strictNullChecks": true,
+    "strict": true,
     "forceConsistentCasingInFileNames": true,
-    "noImplicitAny": false,
-    "strictBindCallApply": false,
-    "noFallthroughCasesInSwitch": false
+    "noFallthroughCasesInSwitch": true
   },
-  "exclude": ["node_modules", "dist", "_backup_*", "_to_delete", ".claude"]
+  "exclude": ["node_modules", "dist", "_backup_*", "_to_delete", ".claude", ".check"]
 }

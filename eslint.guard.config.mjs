@@ -1,0 +1,112 @@
+// @ts-check
+/**
+ * 금지 규칙. CLAUDE.md 에 글로 쓰던 규칙 중 기계가 판정할 수 있는 것만 옮겼다.
+ * eslint.config.mjs(전체 린트)와 따로 두는 이유: 그쪽은 기존 오류가 많아 새 위반이 묻힌다. 여기는 항상 0 이어야 한다.
+ *
+ * - 오류 문구에는 "대신 무엇을 하라"를 적는다. 에이전트가 그 자리에서 읽고 고친다.
+ * - noInlineConfig: 코드에 eslint-disable 주석을 달아 빠져나갈 수 없다. 예외는 이 파일에만 적는다.
+ */
+import tseslint from 'typescript-eslint';
+
+const RULES = {
+  dayBoundary: {
+    selector: 'CallExpression[callee.property.name=/^(get|set)(UTC)?Hours$/]',
+    message: '하루 경계는 오전 5시다. 시각을 직접 계산하지 말고 core/time/day-boundary.ts 의 getDay() 를 쓴다.',
+  },
+  order: {
+    selector: 'CallExpression[callee.property.name=/^create\\w*Order/]',
+    message: '실거래 주문 코드는 금지. 크립토·주식 모듈은 분석까지만 한다.',
+  },
+  fetch: {
+    selector: "CallExpression[callee.name='fetch']",
+    message: 'raw fetch 대신 SDK 를 쓴다. SDK 가 없는 API 면 infra/ 에 클라이언트를 만들고 eslint.guard.config.mjs 에 예외를 등록한다.',
+  },
+  json: {
+    selector: "CallExpression[callee.object.name='JSON'][callee.property.name='parse']",
+    message: 'LLM 응답은 LlmService.completeJson() 이나 parseJsonLoose() 로 읽는다 (코드펜스·잘림·재시도 처리). LLM 응답이 아니면 eslint.guard.config.mjs 에 예외를 등록한다.',
+  },
+  prompt: {
+    selector: 'VariableDeclarator[id.name=/PROMPT$/]',
+    message: '프롬프트는 *.prompt.ts 파일로 옮긴다.',
+  },
+  topLevelEnv: {
+    selector:
+      ":matches(Program, ExportNamedDeclaration) > VariableDeclaration MemberExpression[object.name='process'][property.name='env']:not(:function *)",
+    message: '파일 맨 위에서 process.env 를 읽으면 .env 가 로드되기 전이라 항상 기본값이 된다. 함수나 클래스 필드 안에서 읽는다.',
+  },
+  absolutePath: {
+    selector: 'Literal[value=/^[A-Za-z]:[\\u005c\\u002f]/]',
+    message: 'PC 절대 경로는 폴더를 옮기면 깨진다. process.cwd() 나 __dirname 기준으로 만든다.',
+  },
+};
+
+/** @param {(keyof typeof RULES)[]} [except] */
+const syntax = (except = []) => [
+  'error',
+  ...Object.entries(RULES)
+    .filter(([k]) => !except.includes(/** @type {keyof typeof RULES} */ (k)))
+    .map(([, v]) => v),
+];
+
+const SDKS = [
+  ['discord.js', 'infra/discord 나 core/channel 에서만 쓴다. 봇은 ctx.channel 로 말한다.'],
+  ['@notionhq/client', 'infra/notion 의 NotionService 를 쓴다.'],
+  ['ccxt', 'watchers/crypto 에서만 쓴다.'],
+  ['@anthropic-ai/sdk', 'infra/llm 의 LlmService 를 쓴다.'],
+];
+
+/** @param {string[]} [except] */
+const imports = (except = []) => [
+  'error',
+  {
+    paths: SDKS.filter(([name]) => !except.includes(name)).map(([name, message]) => ({
+      name,
+      message,
+      allowTypeImports: name === '@anthropic-ai/sdk',
+    })),
+  },
+];
+
+const IMPORTS = '@typescript-eslint/no-restricted-imports';
+
+export default tseslint.config(
+  { ignores: ['src/blog/**'] },
+  {
+    files: ['src/**/*.ts'],
+    extends: [tseslint.configs.base],
+    linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'off' },
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      'no-empty': 'error',
+      'no-restricted-syntax': syntax(),
+      [IMPORTS]: imports(),
+    },
+  },
+
+  // ── 예외 목록. 한 줄마다 이유를 적는다 ──
+  { files: ['src/core/time/day-boundary.ts'], rules: { 'no-restricted-syntax': syntax(['dayBoundary']) } },
+  { files: ['src/**/*.prompt.ts'], rules: { 'no-restricted-syntax': syntax(['prompt']) } },
+  {
+    files: [
+      'src/infra/llm/json-parse.ts', // 공통 유틸 본체
+      'src/core/state/agent-state.service.ts', // DB 에 직접 저장한 JSON
+      'src/agents/learning/learning.material.ts', // DB 의 AgentRun.data
+      'src/agents/coding/claude-code.runner.ts', // claude CLI 출력
+    ],
+    rules: { 'no-restricted-syntax': syntax(['json']) },
+  },
+  { files: ['src/infra/discord/**', 'src/core/channel/**'], rules: { [IMPORTS]: imports(['discord.js']) } },
+  { files: ['src/infra/notion/**'], rules: { [IMPORTS]: imports(['@notionhq/client']) } },
+  { files: ['src/infra/llm/**'], rules: { [IMPORTS]: imports(['@anthropic-ai/sdk']) } },
+  { files: ['src/watchers/crypto/**'], rules: { [IMPORTS]: imports(['ccxt']) } },
+  {
+    // 정리 대상(4단계): 라우터가 Discord 메시지를 직접 다룬다. 새 파일을 여기에 추가하지 않는다
+    files: [
+      'src/core/router/alert-notifier.ts',
+      'src/core/router/capability-gap.service.ts',
+      'src/core/router/router.service.ts',
+    ],
+    rules: { [IMPORTS]: imports(['discord.js']) },
+  },
+);

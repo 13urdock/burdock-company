@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/check/run.mjs", "--hook"],
+            "timeout": 180
+          }
+        ]
+      }
+    ]
+  }
+}

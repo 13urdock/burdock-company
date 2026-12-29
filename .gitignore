@@ -86,3 +86,6 @@ data/image/
 
 # coding bot reports (read by the bot, not committed)
 .bot/
+
+# npm run check output
+.check/
