@@ -6,13 +6,42 @@
 ## 한 요청이 지나가는 길
 
 ```
-사람   Discord ─► Gateway ─┬─ #메인 ─► Router(의도 분류) ─► 봇 / 메모 / 대화 / 접수 카드
-                           └─ 그 밖 ─► 명령어면 봇, 아니면 메모
-시간   Scheduler(cron) ───────────────► 봇
+사람   화면(Discord, 나중에 웹) ─► Inbox ─┬─ #메인 ─► Router(의도 분류) ─► 봇 / 메모 / 대화 / 접수 카드
+                                          └─ 그 밖 ─► 명령어면 봇, 아니면 메모
+                                          답은 글이 들어온 화면으로 (IncomingMessage.reply)
+시간   Scheduler(cron) ───────────────────► 봇
 변화   Watcher(폴링) ─► EventBus(중복·과다 거름) ─► 봇
-                                          모두 ─► AgentRunner ─► RunLog
+                                          결과는 연결된 모든 화면으로 (OutletHub)
+기록   모든 봇 실행 ─► AgentRunner ─► RunLog
 설정   src/config/settings.ts ─► 위의 전부
 ```
+
+## 코어와 화면
+
+| 구분 | 위치 | 아는 것 |
+|---|---|---|
+| 코어 | `core/`, `agents/`, `watchers/`, `shared/` | `core/io/io.types.ts` 의 `IncomingMessage`, `Outlet` 만 |
+| Discord 어댑터 | `infra/discord/` | discord.js. 채널 ID, 버튼, 2000자 나누기, 답장 |
+
+코어에서 `discord.js` 나 `infra/discord` 를 import 하면 `npm run check` 가 실패한다.
+
+**화면을 하나 더 붙이는 법** (웹 대시보드는 아직 없다)
+
+1. `infra/web/` 에 어댑터를 만들고 `IoModule` 을 import
+2. 들어온 글을 `IncomingMessage` 로 바꿔 `InboxService.receive()` 에 넘긴다
+   - `reply.ask()` (예/아니오, 고르기, 글로 답하기)는 화면이 직접 구현한다. 시간이 지나면 `{ status: 'timeout' }`
+   - `reply.id` 는 다른 화면과 겹치지 않게 (`web:…`). 봇이 어느 자리에서 답을 기다리는지 구분하는 값이다
+   - `userId` 는 Discord 와 같은 값이어야 한다. 다르면 마지막 회고 정리 같은 저장 상태가 이어지지 않는다
+3. 연결되면 `Outlet` 을 `OutletHub.register()` 로 등록한다. 스케줄·이벤트 결과가 모든 화면에 간다
+4. `eslint.guard.config.mjs` 의 `SCREENS` 에 `infra/web` 을 추가한다
+
+화면이 구현할 것 전체의 예는 `core/io/io.spec.ts` 의 `FakeScreen`.
+
+**#메인 대화는 모든 화면이 함께 쓴다** (12-29 결정). `isMain: true` 인 글은 `settings.conversation.sharedKey` 하나로 저장된다.
+이 값이 Discord #메인 채널 ID 인 것은 이미 그 이름으로 저장된 대화를 잇기 위해서다.
+#메인 채널을 다른 채널로 바꾸면 그 전 대화는 이어지지 않는다 (분리 전과 같음).
+
+아직 Discord 를 전제로 한 것: 대화·리서치 봇의 프롬프트와 결과 서식(`**굵게**`, `<링크>`, 길이). 웹에서는 마크다운으로 그리면 된다.
 
 ## 처음 계획과 달라진 것
 
@@ -25,7 +54,8 @@
 | 되묻는 중에 쓴 글도 메모로 저장 | 되묻는 봇과의 대화로 따로 저장 | 12-06 (F-3) |
 | 리서치는 우리가 도는 툴루프 (D유형) | Anthropic 서버 도구 `web_search`. 우리 쪽 루프 없음 | 12-10 |
 | 학습도우미는 매일 22시 | `!학습` + 매일 23:30, 결과는 #학습 | 12-10 |
-| `@nestjs/schedule` 로 크론 등록 | `node-cron` 을 `DiscordScheduler` 가 직접 등록 | 시간대는 `SCHEDULE_TIMEZONE` |
+| `@nestjs/schedule` 로 크론 등록 | `node-cron` 을 `AgentScheduler` 가 직접 등록 | 시간대는 `SCHEDULE_TIMEZONE` |
+| Discord 게이트웨이가 봇을 바로 실행 | 입출력(화면)과 코어를 분리 | 웹 대시보드에서도 쓰려고 (12-29) |
 | 이벤트는 BullMQ + Redis | 앱 안의 EventBus + 폴링 감시자 | 웹훅은 나중 (12-17) |
 
 ## 계획에 없었는데 추가된 하네스
@@ -36,12 +66,17 @@
 | 대화 기억 | 이어지는 대화, 요약 압축, 새벽 5시·2시간 세션 경계 | `core/conversation` |
 | 이벤트 비서 | 감시자(코인, Notion) → 이벤트 → 봇 | `core/events`, `watchers` |
 | 코딩 봇 | 명세 승인 → 별도 작업 폴더에서 `claude -p` | `agents/coding` |
-| 검사 명령 | `npm run check`: 타입·금지 규칙·테스트·빌드·부팅 | `scripts/check`, `eslint.guard.config.mjs` |
+| 검사 명령 | `npm run check`: 타입·금지 규칙·린트·테스트·빌드·부팅 | `scripts/check`, `eslint.guard.config.mjs` |
 | 설정 한곳 | 값·설명·기본값·`.env.example` 의 출처 | `src/config` |
 
 ## 설계에 있지만 아직 없는 것
 
 블록·레시피·툴루프 조합 (`COMPOSITION_DESIGN.md`), `http` 트리거(타입만 있음), LLM 모델 티어와 비용 상한, 외부 HTTP 공통 래퍼, 주간·월간 회고.
+
+## 밖에서 온 값 다루기
+
+LLM 응답, DB 의 JSON, 외부 프로그램 출력, `catch` 한 오류는 `any` 가 아니라 `unknown` 으로 받고, `shared/unknown.ts` (`isRecord`, `asArray`, `toText`, `errorMessage`)로 확인한 뒤 쓴다.
+Notion 응답은 SDK 의 `isFullPage`, `isFullBlock` 으로 확인한다. `src` 에 `any` 를 쓰면 `npm run check` 가 실패한다.
 
 ## 설정 추가하는 법
 

@@ -45,7 +45,7 @@ Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current
 
 ## 완료 기준: `npm run check`
 
-- 코드 작업은 `npm run check` 가 통과해야 끝난 것이다 (타입·금지 규칙·테스트·빌드·부팅). 결과 표를 변경 요약에 붙인다.
+- 코드 작업은 `npm run check` 가 통과해야 끝난 것이다 (타입·금지 규칙·린트·테스트·빌드·부팅). 결과 표를 변경 요약에 붙인다.
 - 같은 실수를 두 번 지적받으면 이 문서에 줄을 추가하기 전에 `eslint.guard.config.mjs` 규칙이나 테스트로 옮길 수 있는지 먼저 본다.
 - 통과시키려고 규칙을 끄거나 예외를 늘리거나 테스트를 지우지 않는다. 예외가 정말 필요하면 이유를 적고 Annie에게 알린다.
 
@@ -57,6 +57,7 @@ Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current
 - 동작 중인 모듈(entries, discord, reflection, notion, 블로그 스크립트)을 건드리면 영향 범위를 명시한다.
 - 아키텍처 결정이 걸리면 코드 전에 결정 지점을 짚되, "지금은 A, B로 바꿀 신호는 X" 형태로 진행을 막지 않는다.
 - 커밋 메시지는 영어로 쓴다.
+- 코어(`core`, `agents`, `watchers`, `shared`)는 화면을 모른다. Discord 코드는 `infra/discord` 에만 (`docs/CURRENT_DESIGN.md` "코어와 화면").
 - 추상화는 Rule of Three: 같은 패턴이 2~3번 실제로 나온 뒤에 뽑는다.
 - 라이브러리 API가 불확실하면 추측 코드를 확정처럼 쓰지 않고 불확실하다고 표시한다.
 - 근거 없는 긍정("좋은 아이디어예요")은 하지 않는다. "박다" 같은 남초 커뮤니티 밈 단어는 쓰지 않는다.
@@ -76,7 +77,7 @@ Annie는 Claude Code로 먼저 구현하고, **"내가 원한 기능이 어떻�
 
 - 지금 구조와 계획에서 달라진 점: `docs/CURRENT_DESIGN.md`
 - 아직 `main` 에 없는 브랜치 (오른쪽이 왼쪽을 포함):
-  `feat/skill-registry-reflection-lookup` → `feat/deterministic-check` → `refactor/cleanup`
+  `feat/skill-registry-reflection-lookup` → `feat/deterministic-check` → `refactor/cleanup` → `refactor/io-boundary`
 - Discord 에서 동작을 확인한 것: `!회고` 정리·저장, #메인 라우터와 이어지는 대화. 그 뒤에 만든 봇·감시자는 확인 전
 - 블로그 자동화: `bin/blog.cmd` (`images` / `post` / `all` / `login`), 글은 `src/blog/<날짜-슬러그>/post.md`
 - 다음 구조 작업: 블록 + 레시피 조합 구조 (`docs/COMPOSITION_DESIGN.md`)
