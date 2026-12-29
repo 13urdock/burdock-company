@@ -1,7 +1,7 @@
 /**
  * 게이트: "다 됐다"를 말이 아니라 종료 코드로 정한다.
  *
- *   npm run check          검사 5개를 돌리고 표를 출력. 하나라도 실패하면 종료 코드 1
+ *   npm run check          검사 6개를 돌리고 표를 출력. 하나라도 실패하면 종료 코드 1
  *   node scripts/check/run.mjs --hook
  *                          Claude Code Stop 훅용. 마지막 통과 뒤로 코드가 그대로면 건너뛰고,
  *                          실패하면 종료 코드 2 (= Claude 가 끝내지 못하고 오류를 돌려받음)
@@ -22,7 +22,7 @@ const bin = (p) => join(root, 'node_modules', p);
 
 const WATCHED = [
   'src', 'scripts', 'prisma', 'package.json', 'package-lock.json',
-  'tsconfig.json', 'tsconfig.build.json', 'eslint.guard.config.mjs', '.env.example',
+  'tsconfig.json', 'tsconfig.build.json', 'eslint.config.mjs', 'eslint.guard.config.mjs', '.env.example',
 ];
 
 /** 검사 대상 파일 전체의 지문. 한 글자라도 바뀌면 달라진다 */
@@ -78,6 +78,7 @@ const results = (
   await Promise.all([
     step('타입', [bin('typescript/bin/tsc'), '--noEmit', '--incremental', 'false']).then((r) => [r]),
     step('금지 규칙', [bin('eslint/bin/eslint.js'), '-c', 'eslint.guard.config.mjs', '--max-warnings', '0', 'src']).then((r) => [r]),
+    step('린트', [bin('eslint/bin/eslint.js'), '-c', 'eslint.config.mjs', '--max-warnings', '0', 'src']).then((r) => [r]),
     step('테스트', [bin('jest/bin/jest.js')]).then((r) => [r]),
     buildThenBoot(),
   ])

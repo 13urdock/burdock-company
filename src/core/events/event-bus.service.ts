@@ -3,6 +3,7 @@ import { AgentStateService } from '../state/agent-state.service';
 import { AgentEvent } from './event.types';
 import { DedupeWindow, TopicRateLimiter } from './event-filters';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export type EventListener = (
   event: AgentEvent,
@@ -55,9 +56,9 @@ export class EventBus {
     for (const fn of this.listeners) {
       try {
         await fn(event, dropped);
-      } catch (e: any) {
+      } catch (e) {
         // 구독자 하나가 터져도 다른 구독자·출처는 계속 돈다
-        this.logger.error(`구독자 실패 ${event.topic}: ${e?.message ?? e}`);
+        this.logger.error(`구독자 실패 ${event.topic}: ${errorMessage(e)}`);
       }
     }
     return true;
@@ -69,7 +70,7 @@ export class EventBus {
       .then((rows) => this.dedupe.restore(rows ?? [], Date.now()))
       .catch((e) =>
         this.logger.warn(
-          `중복 기록 복원 실패(빈 상태로 시작): ${e?.message ?? e}`,
+          `중복 기록 복원 실패(빈 상태로 시작): ${errorMessage(e)}`,
         ),
       );
     return this.restored;
@@ -83,9 +84,9 @@ export class EventBus {
         STATE_KEY,
         this.dedupe.snapshot(),
       );
-    } catch (e: any) {
+    } catch (e) {
       // 저장 실패는 알림을 막지 않는다. 최악의 경우 재시작 후 같은 알림이 한 번 더 온다
-      this.logger.warn(`중복 기록 저장 실패: ${e?.message ?? e}`);
+      this.logger.warn(`중복 기록 저장 실패: ${errorMessage(e)}`);
     }
   }
 }

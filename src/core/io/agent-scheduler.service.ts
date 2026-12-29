@@ -12,6 +12,7 @@ import { AgentRunner } from '../agent/agent.runner';
 import type { Agent, ScheduleTrigger } from '../agent/agent.types';
 import { outputTopic } from '../router/router.types';
 import { OutletHub } from './outlet-hub';
+import { errorMessage } from '../../shared/unknown';
 
 /** 스케줄로 실행될 때의 입력. 봇은 scheduled 를 보고 "알릴 게 없으면 조용히" 등을 정한다 */
 export interface ScheduleInput {
@@ -73,7 +74,7 @@ export class AgentScheduler implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** 한 회차 실행. 예외는 Runner 가 격리하지만, 채널 준비 실패까지 여기서 잡는다 */
-  private async fire(agent: Agent<any, any>, trigger: ScheduleTrigger) {
+  private async fire(agent: Agent, trigger: ScheduleTrigger) {
     const slot = trigger.label ?? trigger.cron;
     const input: ScheduleInput = { args: '', scheduled: true, slot };
     const ctx = agentContext(agent, this.logger, {
@@ -83,8 +84,8 @@ export class AgentScheduler implements OnApplicationBootstrap, OnModuleDestroy {
     });
     try {
       await this.runner.run(agent, ctx, `schedule:${slot}`);
-    } catch (e: any) {
-      this.logger.error(`${agent.id} 스케줄 실행 실패: ${e?.message ?? e}`);
+    } catch (e) {
+      this.logger.error(`${agent.id} 스케줄 실행 실패: ${errorMessage(e)}`);
     }
   }
 }

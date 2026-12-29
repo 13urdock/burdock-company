@@ -7,6 +7,7 @@ import {
 import { NotionService } from '../../infra/notion/notion.service';
 import { NotionChange, selectChanges, watchTargets } from './notion-changes';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const NOTION_TOPIC = 'notion.page-changed';
 
@@ -72,9 +73,9 @@ export class NotionChangesWatcher implements Watcher {
         }
         // 다음엔 cutoff 부터. cutoff 이후 수정(아직 쓰는 중)은 다음 회차에 다시 잡힌다
         await ctx.store.set(cursorKey, cutoffIso);
-      } catch (e: any) {
+      } catch (e) {
         failed++;
-        ctx.log(`${t.label} 조회 실패: ${e?.message ?? e}`); // cursor 를 안 옮기므로 다음 회차에 다시 본다
+        ctx.log(`${t.label} 조회 실패: ${errorMessage(e)}`); // cursor 를 안 옮기므로 다음 회차에 다시 본다
       }
     }
     if (failed > 0 && failed === targets.length)

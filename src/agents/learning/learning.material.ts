@@ -3,6 +3,8 @@
  * LLM 에는 이 재료만 준다 → 재료에 없는 디버깅 과정은 "기록 없음" 이 된다.
  */
 
+import { asArray, isRecord, toText } from '../../shared/unknown';
+
 export interface RunRow {
   agentId: string;
   ok: boolean;
@@ -41,10 +43,11 @@ export interface Material {
   otherRuns: string[];
 }
 
-function payload(r: RunRow): any {
+function payload(r: RunRow): Record<string, unknown> | null {
   if (!r.data) return null;
   try {
-    return JSON.parse(r.data)?.data ?? null;
+    const saved: unknown = JSON.parse(r.data);
+    return isRecord(saved) && isRecord(saved.data) ? saved.data : null;
   } catch {
     return null;
   }
@@ -58,32 +61,30 @@ export function collectRuns(rows: RunRow[]): Material {
     if (r.agentId === 'research' && d?.summary) {
       m.research.push({
         n: m.research.length + 1,
-        question: String(d.question ?? ''),
-        title: String(d.title ?? ''),
-        restatement: String(d.restatement ?? ''),
-        subQuestions: Array.isArray(d.subQuestions)
-          ? d.subQuestions.map(String)
-          : [],
-        summary: String(d.summary),
-        sources: Array.isArray(d.sources)
-          ? d.sources.map((s: any) => ({
-              n: Number(s.n),
-              title: String(s.title ?? s.url),
-              url: String(s.url),
-            }))
-          : [],
+        question: toText(d.question),
+        title: toText(d.title),
+        restatement: toText(d.restatement),
+        subQuestions: asArray(d.subQuestions).map(toText),
+        summary: toText(d.summary),
+        sources: asArray(d.sources)
+          .filter(isRecord)
+          .map((s) => ({
+            n: Number(s.n),
+            title: toText(s.title ?? s.url),
+            url: toText(s.url),
+          })),
       });
     } else if (r.agentId === 'coding' && d?.branch) {
       m.coding.push({
         n: m.coding.length + 1,
-        request: String(d.request ?? ''),
-        title: String(d.spec?.title ?? ''),
-        branch: String(d.branch),
+        request: toText(d.request),
+        title: isRecord(d.spec) ? toText(d.spec.title) : '',
+        branch: toText(d.branch),
         ok: r.ok,
-        result: String(d.result ?? '').slice(0, 2000),
+        result: toText(d.result).slice(0, 2000),
         report: typeof d.report === 'string' ? d.report.slice(0, 15000) : null,
-        commits: String(d.commits ?? ''),
-        diffstat: String(d.diffstat ?? '').slice(-1500),
+        commits: toText(d.commits),
+        diffstat: toText(d.diffstat).slice(-1500),
       });
     } else if (r.agentId !== 'learning' && r.agentId !== 'chat') {
       m.otherRuns.push(

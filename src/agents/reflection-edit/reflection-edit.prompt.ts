@@ -34,8 +34,9 @@ export function validateEditedItem(v: unknown): EditableItem {
   if (!v || typeof v !== 'object') throw new Error('JSON 객체가 아님');
   const o = v as Record<string, unknown>;
   const str = (k: string) => {
-    if (typeof o[k] !== 'string') throw new Error(`${k} 가 문자열이 아님`);
-    return (o[k] as string).trim();
+    const x = o[k];
+    if (typeof x !== 'string') throw new Error(`${k} 가 문자열이 아님`);
+    return x.trim();
   };
   const item: EditableItem = {
     title: str('title'),

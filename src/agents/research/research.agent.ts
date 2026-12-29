@@ -20,6 +20,7 @@ import {
 } from './research.prompt';
 import { Source, extractResearch } from './research.sources';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 /** 스킬 선언: 이 route 가 등록되면 라우터의 research "접수 카드" 를 대신한다 */
 export const RESEARCH_ROUTE: AgentRoute = {
@@ -78,8 +79,8 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
         1,
         settings.research.restateMaxTokens,
       );
-    } catch (e: any) {
-      ctx.log(`요청 정리 실패 → 원문으로 진행: ${e?.message ?? e}`);
+    } catch (e) {
+      ctx.log(`요청 정리 실패 → 원문으로 진행: ${errorMessage(e)}`);
       restated = {
         title: question.slice(0, 30),
         restatement: question,
@@ -167,8 +168,8 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
         data: { ...data, notionPageId: pageId },
         artifacts: [{ kind: 'notion-page', ref: pageId }],
       };
-    } catch (e: any) {
-      const error = e?.message ?? String(e);
+    } catch (e) {
+      const error = errorMessage(e);
       await ctx.channel.send(
         `Notion 저장 실패: ${error}\n(위 결과는 실행 기록에 남아 있어서 #학습 에서는 쓸 수 있어)`,
       );

@@ -25,6 +25,7 @@ import {
   isEmpty,
 } from './learning.material';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const LEARNING_ROUTE: AgentRoute = {
   intent: 'learning',
@@ -105,7 +106,7 @@ export class LearningAgent implements Agent<
     const rows = await this.runlog.findByDay(day);
     const material = collectRuns(rows);
     const gitLog = await gitLogOf(process.cwd(), day).catch((e) => {
-      ctx.log(`git log 실패 (커밋 없이 진행): ${e?.message ?? e}`);
+      ctx.log(`git log 실패 (커밋 없이 진행): ${errorMessage(e)}`);
       return '';
     });
     if (isEmpty(material, gitLog)) {

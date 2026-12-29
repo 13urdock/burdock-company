@@ -14,6 +14,7 @@ import { IntentClassifier } from './intent-classifier';
 import { agentTopic, describeCapabilities } from './route-table';
 import { Classification, TopicKey } from './router.types';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 /** 대화 기억을 비우는 명령 (라우터가 직접 처리) */
 export const RESET_COMMAND = '!새대화';
@@ -74,8 +75,8 @@ export class RouterService {
     if (text === RESET_COMMAND) {
       const closed = await this.conversations
         .reset(MEMORY_KEY)
-        .catch((e: any) => {
-          this.logger.warn(`대화 리셋 실패: ${e?.message ?? e}`);
+        .catch((e: unknown) => {
+          this.logger.warn(`대화 리셋 실패: ${errorMessage(e)}`);
           return null;
         });
       await message.reply.send(
@@ -110,8 +111,8 @@ export class RouterService {
     let c: Classification;
     try {
       c = await this.classifier.classify(text, mem?.history ?? []);
-    } catch (e: any) {
-      const msg = e?.message ?? String(e);
+    } catch (e) {
+      const msg = errorMessage(e);
       await this.say(
         message,
         '무슨 요청인지 분류를 못 했어. 잠시 후 다시 보내거나 !명령어로 보내줘.',
@@ -163,9 +164,9 @@ export class RouterService {
       const history = w.turns.slice(-settings.conversation.classifierTurns);
       const turn = await this.conversations.addTurn(conv.id, 'user', text);
       return { conversationId: conv.id, userTurnId: turn?.id ?? null, history };
-    } catch (e: any) {
+    } catch (e) {
       this.logger.warn(
-        `대화 기억 사용 불가 → 이번 메시지는 단발로 처리: ${e?.message ?? e}`,
+        `대화 기억 사용 불가 → 이번 메시지는 단발로 처리: ${errorMessage(e)}`,
       );
       return null;
     }
@@ -186,8 +187,8 @@ export class RouterService {
     if (mem)
       await this.conversations
         .addTurn(mem.conversationId, 'assistant', text)
-        .catch((e: any) =>
-          this.logger.warn(`답변 기록 실패: ${e?.message ?? e}`),
+        .catch((e: unknown) =>
+          this.logger.warn(`답변 기록 실패: ${errorMessage(e)}`),
         );
   }
 
@@ -224,7 +225,7 @@ export class RouterService {
 
   private async runAgent(
     message: IncomingMessage,
-    agent: Agent<any, any>,
+    agent: Agent,
     args: string,
     topic: TopicKey,
     summary: string,

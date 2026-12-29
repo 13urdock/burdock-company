@@ -14,7 +14,7 @@ import { AGENT_PLUGINS } from '../../agents/index';
   providers: [
     {
       provide: AgentRegistry,
-      useFactory: (...agents: Agent<any, any>[]) => new AgentRegistry(agents),
+      useFactory: (...agents: Agent[]) => new AgentRegistry(agents),
       inject: AGENT_PLUGINS.map((p) => p.agent),
     },
     AgentRunner,

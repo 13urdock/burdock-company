@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Agent, AgentContext, AgentResult } from './agent.types';
 import { RunLogService } from '../runlog/runlog.service';
+import { errorMessage } from '../../shared/unknown';
 
 /** 능력 검증 → 실행 → 예외 격리 → 로그 저장 → AgentResult 반환 */
 @Injectable()
@@ -32,8 +33,8 @@ export class AgentRunner {
     let result: AgentResult<O>;
     try {
       result = await agent.run(ctx);
-    } catch (e: any) {
-      const message = e?.message ?? String(e);
+    } catch (e) {
+      const message = errorMessage(e);
       ctx.log(`실행 실패: ${message}`);
       result = {
         ok: false,
@@ -59,8 +60,8 @@ export class AgentRunner {
   ) {
     try {
       await this.runlog.save(agent, ctx, triggerLabel, result, startedAt);
-    } catch (e: any) {
-      ctx.log(`실행 로그 저장 실패: ${e?.message ?? e}`);
+    } catch (e) {
+      ctx.log(`실행 로그 저장 실패: ${errorMessage(e)}`);
     }
   }
 }

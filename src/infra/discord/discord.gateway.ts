@@ -11,6 +11,7 @@ import { OutletHub } from '../../core/io/outlet-hub';
 import { isUserText, toIncoming } from './discord-incoming';
 import { DiscordOutlet } from './discord.outlet';
 import { describeTopicChannels, loadTopicChannelIds } from './topic-channels';
+import { errorMessage } from '../../shared/unknown';
 
 /**
  * Discord 연결. 받은 글을 코어 모양으로 바꿔 넘기고, 연결되면 출구로 등록한다.
@@ -47,12 +48,12 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
       if (!isUserText(message)) return;
       this.inbox
         .receive(toIncoming(message, this.ids))
-        .catch((e: any) =>
-          this.logger.error(`메시지 처리 실패: ${e?.message ?? e}`),
+        .catch((e: unknown) =>
+          this.logger.error(`메시지 처리 실패: ${errorMessage(e)}`),
         );
     });
 
-    await this.client.login(settings.discord.botToken!);
+    await this.client.login(settings.discord.botToken);
   }
 
   async onModuleDestroy() {

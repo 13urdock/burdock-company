@@ -20,6 +20,7 @@ import {
   validateEditedItem,
 } from './reflection-edit.prompt';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const REFLECTION_EDIT_ROUTE: AgentRoute = {
   intent: 'reflection-edit',
@@ -114,8 +115,8 @@ export class ReflectionEditAgent implements Agent<
         1,
         settings.reflectionEdit.maxTokens,
       );
-    } catch (e: any) {
-      const error = e?.message ?? String(e);
+    } catch (e) {
+      const error = errorMessage(e);
       ctx.log(error);
       await ctx.channel.send(
         '고친 결과를 만들지 못했어. 아무것도 안 바꿨어. 다시 해줘.',

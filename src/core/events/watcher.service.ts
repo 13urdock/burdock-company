@@ -4,6 +4,7 @@ import { EventBus } from './event-bus.service';
 import { Watcher, WatcherContext } from './event.types';
 import { backoffMs } from './event-filters';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const WATCHERS = Symbol('WATCHERS');
 
@@ -82,7 +83,7 @@ export class WatcherService implements OnModuleDestroy {
       await this.pollOnce(w);
       this.failures.set(w.id, 0);
       this.schedule(w, w.intervalMs);
-    } catch (e: any) {
+    } catch (e) {
       const n = (this.failures.get(w.id) ?? 0) + 1;
       this.failures.set(w.id, n);
       const wait = backoffMs(
@@ -91,7 +92,7 @@ export class WatcherService implements OnModuleDestroy {
         Math.max(settings.watchers.maxBackoffMs, w.intervalMs),
       );
       this.logger.error(
-        `${w.id} 실패 ${n}회째: ${e?.message ?? e} → ${Math.round(wait / 1000)}초 뒤 재시도`,
+        `${w.id} 실패 ${n}회째: ${errorMessage(e)} → ${Math.round(wait / 1000)}초 뒤 재시도`,
       );
       if (n === settings.watchers.alertAfterFailures) {
         await this.bus
@@ -101,7 +102,7 @@ export class WatcherService implements OnModuleDestroy {
             payload: {
               watcher: w.id,
               failures: n,
-              error: String(e?.message ?? e),
+              error: errorMessage(e),
             },
             source: 'watcher-service',
             at: new Date(),

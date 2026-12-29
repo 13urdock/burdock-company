@@ -2,7 +2,7 @@ import { AgentContext } from '../agent.types';
 
 /** A유형 공통: 미리보기 → 확인(yes/no) → 저장 */
 export async function previewConfirmSave<T>(
-  ctx: AgentContext<any>,
+  ctx: AgentContext,
   opts: {
     preview: string;
     question: string;

@@ -14,6 +14,7 @@ import { NOTION_TOPIC } from '../../watchers/notion/notion-changes.watcher';
 import type { NotionChange } from '../../watchers/notion/notion-changes';
 import { clip, lineDiff } from './line-diff';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 const SYSTEM = `너는 Annie 의 비서다. Notion 페이지 변화를 한국어 반말로 2~4줄 요약한다.
 - 새 페이지면 무슨 내용인지, 수정이면 무엇이 바뀌었는지(추가·삭제 줄 기준)
@@ -68,8 +69,8 @@ export class NotionDigestAgent implements Agent<EventInput<NotionChange>> {
           settings.notionWatch.summaryMaxTokens,
         )
       ).trim();
-    } catch (e: any) {
-      ctx.log(`요약 실패, 원문 줄로 대신함: ${e?.message ?? e}`);
+    } catch (e) {
+      ctx.log(`요약 실패, 원문 줄로 대신함: ${errorMessage(e)}`);
       summary = diff
         ? [
             ...clip(diff.added, 5).map((l) => `+ ${l}`),

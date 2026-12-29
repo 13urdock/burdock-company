@@ -5,6 +5,7 @@ import { toApiMessages } from '../../core/conversation/conversation.policy';
 import { LlmMessage, LlmService } from '../../infra/llm/llm.service';
 import { buildChatSystemPrompt } from './chat.prompt';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export interface ChatInput {
   /** 대화 세션 id. null = 대화 기억을 못 불러옴 → 이번 메시지 하나로만 답한다 */
@@ -78,16 +79,16 @@ export class ChatAgent implements Agent<ChatInput, ChatOutput> {
     if (conversationId !== null) {
       try {
         await this.conversations.addTurn(conversationId, 'assistant', reply);
-      } catch (e: any) {
+      } catch (e) {
         ctx.log(
-          `답변 저장 실패 (다음 턴에 이 답을 기억 못 함): ${e?.message ?? e}`,
+          `답변 저장 실패 (다음 턴에 이 답을 기억 못 함): ${errorMessage(e)}`,
         );
       }
       // 압축은 기다리지 않는다 (답장 속도에 영향 X). 실패는 로그만, 다음 턴에 재시도
       void this.conversations
         .compactIfNeeded(conversationId)
-        .catch((e: any) =>
-          ctx.log(`압축 실패 (다음에 재시도): ${e?.message ?? e}`),
+        .catch((e: unknown) =>
+          ctx.log(`압축 실패 (다음에 재시도): ${errorMessage(e)}`),
         );
     }
 

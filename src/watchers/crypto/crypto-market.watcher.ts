@@ -15,6 +15,7 @@ import {
   RsiZone,
 } from './crypto-signals';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const CRYPTO_TOPIC = 'crypto.signal';
 // 봉 길이에 맞춘 값들이라 하나만 바꾸면 안 된다 (candlesPerDay 도 함께) → 설정으로 빼지 않는다
@@ -77,9 +78,9 @@ export class CryptoMarketWatcher implements Watcher {
             payload: { ...s, exchange: this.exchangeId },
           });
         }
-      } catch (e: any) {
-        errors.push(`${symbol}: ${e?.message ?? e}`);
-        ctx.log(`${symbol} 조회 실패: ${e?.message ?? e}`);
+      } catch (e) {
+        errors.push(`${symbol}: ${errorMessage(e)}`);
+        ctx.log(`${symbol} 조회 실패: ${errorMessage(e)}`);
       }
     }
     if (errors.length === this.symbols.length)

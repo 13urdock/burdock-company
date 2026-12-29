@@ -40,8 +40,10 @@ const strs = (v: unknown) =>
 
 export function validateSpec(v: unknown): Spec {
   const o = (v ?? {}) as Record<string, unknown>;
-  const str = (k: string) =>
-    typeof o[k] === 'string' ? (o[k] as string).trim() : '';
+  const str = (k: string) => {
+    const x = o[k];
+    return typeof x === 'string' ? x.trim() : '';
+  };
   const spec: Spec = {
     title: str('title'),
     slug: str('slug')

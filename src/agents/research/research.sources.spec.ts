@@ -15,7 +15,7 @@ describe('extractResearch', () => {
       {
         type: 'web_search_tool_result',
         tool_use_id: 't',
-        caller: {} as any,
+        caller: { type: 'direct' },
         content: [
           {
             type: 'web_search_result',
@@ -39,7 +39,7 @@ describe('extractResearch', () => {
         citations: [cite('https://a', 'q1'), cite('https://b', 'q2')],
       },
       { type: 'text', text: ' 다시 A.', citations: [cite('https://a', 'q3')] },
-    ] as any);
+    ] as Parameters<typeof extractResearch>[0]);
     expect(ex.summary).toBe('서론. 정전식이 오래간다.[1][2] 다시 A.[1]');
     expect(ex.sources.map((s) => [s.n, s.url])).toEqual([
       [1, 'https://a'],
@@ -53,13 +53,13 @@ describe('extractResearch', () => {
       {
         type: 'web_search_tool_result',
         tool_use_id: 't',
-        caller: {} as any,
+        caller: { type: 'direct' },
         content: {
           type: 'web_search_tool_result_error',
           error_code: 'max_uses_exceeded',
         },
       },
-    ] as any);
+    ] as Parameters<typeof extractResearch>[0]);
     expect(ex.searchErrors).toEqual(['max_uses_exceeded']);
     expect(ex.summary).toBe('');
   });

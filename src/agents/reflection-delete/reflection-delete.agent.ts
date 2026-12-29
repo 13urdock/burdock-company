@@ -11,6 +11,7 @@ import {
 import { NotionService } from '../../infra/notion/notion.service';
 import { describePage, pickDailyPage } from '../../shared/reflection/pick-page';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const REFLECTION_DELETE_ROUTE: AgentRoute = {
   intent: 'reflection-delete',
@@ -53,8 +54,8 @@ export class ReflectionDeleteAgent implements Agent<
     const page = picked.page;
 
     // 무엇을 지우는지 본문까지 보여주고 확인 (본문을 못 읽어도 제목으로 확인은 가능)
-    const lines = await this.notion.pageLines(page.id).catch((e: any) => {
-      ctx.log(`본문 조회 실패(확인은 제목으로): ${e?.message ?? e}`);
+    const lines = await this.notion.pageLines(page.id).catch((e: unknown) => {
+      ctx.log(`본문 조회 실패(확인은 제목으로): ${errorMessage(e)}`);
       return null;
     });
     const a = await ctx.channel.ask({

@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Client } from '@notionhq/client';
+import {
+  type BlockObjectRequest,
+  Client,
+  isFullBlock,
+  isFullDatabase,
+  isFullPage,
+} from '@notionhq/client';
 import {
   DAILY,
   DailyItemBody,
@@ -9,11 +15,13 @@ import {
   NotionDbKey,
   NotionDbProps,
   blocksToLines,
+  pageTitle,
   buildItemBlocks,
   parseDailyPage,
   parseItemBlocks,
 } from './notion.map';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export type { DailyReflectionPage, DailyPageSummary } from './notion.map';
 
@@ -33,13 +41,13 @@ export class NotionService {
   async createPage<K extends NotionDbKey>(
     dbKey: K,
     props: NotionDbProps[K],
-    children: any[] = [],
+    children: BlockObjectRequest[] = [],
   ): Promise<string> {
     const dataSourceId = await this.dataSourceOf(dbKey);
     const page = await this.notion.pages.create({
       parent: { type: 'data_source_id', data_source_id: dataSourceId },
-      properties: NOTION_DBS[dbKey].build(props) as any,
-      children: children.slice(0, 100) as any,
+      properties: NOTION_DBS[dbKey].build(props),
+      children: children.slice(0, 100),
     });
     // 블록이 100개를 넘으면 나머지는 append 로 (API 1회 100개 제한)
     if (children.length > 100)
@@ -48,11 +56,14 @@ export class NotionService {
   }
 
   /** 페이지 본문 끝에 블록 추가 (100개씩 나눠서) */
-  async appendBlocks(pageId: string, children: any[]): Promise<void> {
+  async appendBlocks(
+    pageId: string,
+    children: BlockObjectRequest[],
+  ): Promise<void> {
     for (let i = 0; i < children.length; i += 100) {
       await this.notion.blocks.children.append({
         block_id: pageId,
-        children: children.slice(i, i + 100) as any,
+        children: children.slice(i, i + 100),
       });
     }
   }
@@ -66,24 +77,22 @@ export class NotionService {
     const pages: DailyPageSummary[] = [];
     let cursor: string | undefined;
     do {
-      const res: any = await this.notion.dataSources.query({
+      const res = await this.notion.dataSources.query({
         data_source_id: dataSourceId,
         filter: {
           and: [
             { property: DAILY.date, date: { on_or_after: from } },
             { property: DAILY.date, date: { on_or_before: to } },
           ],
-        } as any,
+        },
         sorts: [
           { property: DAILY.date, direction: 'ascending' },
           { timestamp: 'created_time', direction: 'ascending' },
-        ] as any,
+        ],
         page_size: 100,
         start_cursor: cursor,
       });
-      for (const r of res.results ?? [])
-        if (r?.object === 'page' && 'properties' in r)
-          pages.push(parseDailyPage(r));
+      pages.push(...res.results.filter(isFullPage).map(parseDailyPage));
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
     } while (cursor && pages.length < settings.notion.maxQueryPages);
     return pages;
@@ -91,27 +100,29 @@ export class NotionService {
 
   /** 페이지 본문을 줄 단위 텍스트로 (첫 100블록만 — 회고 항목 1개는 보통 5블록 안팎) */
   async pageLines(pageId: string): Promise<string[]> {
-    const res: any = await this.notion.blocks.children.list({
+    const res = await this.notion.blocks.children.list({
       block_id: pageId,
       page_size: 100,
     });
-    return blocksToLines(res.results ?? []);
+    return blocksToLines(res.results.filter(isFullBlock));
   }
 
   /** 페이지 본문을 구조화해서 + 지금 블록 id 들 (수정 시 옛 블록을 지우려고) */
   async readDailyItem(
     pageId: string,
   ): Promise<{ body: DailyItemBody; blockIds: string[] }> {
-    const res: any = await this.notion.blocks.children.list({
+    const res = await this.notion.blocks.children.list({
       block_id: pageId,
       page_size: 100,
     });
-    const blocks: any[] = res.results ?? [];
     if (res.has_more)
       throw new Error(
         '본문 블록이 100개를 넘어서 안전하게 수정할 수 없어. Notion 에서 직접 고쳐줘.',
       );
-    return { body: parseItemBlocks(blocks), blockIds: blocks.map((b) => b.id) };
+    return {
+      body: parseItemBlocks(res.results.filter(isFullBlock)),
+      blockIds: res.results.map((b) => b.id),
+    };
   }
 
   /**
@@ -145,7 +156,7 @@ export class NotionService {
     await this.stage('3/3 제목·분류·태그 갱신 (본문만 바뀜)', () =>
       this.notion.pages.update({
         page_id: pageId,
-        properties: NOTION_DBS.daily.build(props) as any,
+        properties: NOTION_DBS.daily.build(props),
       }),
     );
   }
@@ -158,8 +169,8 @@ export class NotionService {
   private async stage(label: string, fn: () => Promise<unknown>) {
     try {
       await fn();
-    } catch (e: any) {
-      throw new Error(`Notion 수정 실패 [${label}]: ${e?.message ?? e}`);
+    } catch (e) {
+      throw new Error(`Notion 수정 실패 [${label}]: ${errorMessage(e)}`);
     }
   }
 
@@ -177,10 +188,10 @@ export class NotionService {
     const cached = this.dataSourceIds.get(databaseId);
     if (cached) return cached;
 
-    const db: any = await this.notion.databases.retrieve({
+    const db = await this.notion.databases.retrieve({
       database_id: databaseId,
     });
-    const sources: { id: string }[] = db.data_sources ?? [];
+    const sources = isFullDatabase(db) ? db.data_sources : [];
     if (sources.length === 0) {
       throw new Error(
         `${label} 가 링크된 DB 뷰(원본 아님)를 가리킴. 원본 DB 페이지의 ID 로 바꿔줘.`,
@@ -194,7 +205,7 @@ export class NotionService {
 
   /** 이 통합(봇)의 Notion 사용자 id. 봇이 직접 고친 페이지를 알림에서 빼려고 */
   async botUserId(): Promise<string> {
-    this.botId ??= ((await this.notion.users.me({})) as any).id as string;
+    this.botId ??= (await this.notion.users.me({})).id;
     return this.botId;
   }
 
@@ -208,23 +219,23 @@ export class NotionService {
     sinceIso: string,
   ): Promise<WatchedPage[]> {
     const dataSourceId = await this.dataSourceOfDatabase(databaseId, label);
-    const res: any = await this.notion.dataSources.query({
+    const res = await this.notion.dataSources.query({
       data_source_id: dataSourceId,
       filter: {
         timestamp: 'last_edited_time',
         last_edited_time: { on_or_after: sinceIso },
-      } as any,
-      sorts: [{ timestamp: 'last_edited_time', direction: 'ascending' }] as any,
+      },
+      sorts: [{ timestamp: 'last_edited_time', direction: 'ascending' }],
       page_size: 100,
     });
-    return (res.results ?? []).map((p: any) => ({
+    return res.results.filter(isFullPage).map((p) => ({
       id: p.id,
-      url: p.url ?? '',
-      title: titleOf(p.properties),
+      url: p.url,
+      title: pageTitle(p),
       createdTime: p.created_time,
       lastEditedTime: p.last_edited_time,
-      lastEditedBy: p.last_edited_by?.id ?? '',
-      trashed: Boolean(p.in_trash ?? p.archived),
+      lastEditedBy: p.last_edited_by.id,
+      trashed: p.in_trash,
     }));
   }
 }
@@ -237,17 +248,4 @@ export interface WatchedPage {
   lastEditedTime: string;
   lastEditedBy: string;
   trashed: boolean;
-}
-
-/** 어떤 DB 든 type 이 title 인 속성이 제목 */
-function titleOf(props: Record<string, any> | undefined): string {
-  const t = Object.values(props ?? {}).find(
-    (v: any) => v?.type === 'title',
-  ) as any;
-  return (
-    (t?.title ?? [])
-      .map((r: any) => r.plain_text ?? '')
-      .join('')
-      .trim() || '(제목 없음)'
-  );
 }

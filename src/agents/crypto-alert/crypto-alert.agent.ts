@@ -16,6 +16,7 @@ import {
   formatHeader,
 } from './crypto-alert.format';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 /**
  * 코인 신호 해설 봇. crypto.signal 이벤트를 받아 숫자 요약(코드) + 해설(LLM)을 #코인(없으면 #알림)에 올린다.
@@ -49,8 +50,8 @@ export class CryptoAlertAgent implements Agent<
           settings.crypto.explainMaxTokens,
         )
       ).trim();
-    } catch (e: any) {
-      llmError = String(e?.message ?? e);
+    } catch (e) {
+      llmError = errorMessage(e);
       ctx.log(`해설 생성 실패, 숫자만 보냄: ${llmError}`);
     }
     await ctx.channel.send(

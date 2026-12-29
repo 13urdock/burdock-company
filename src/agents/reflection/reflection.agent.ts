@@ -21,6 +21,7 @@ import {
   ReflectionOutput,
 } from './reflection.types';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 type Result = AgentResult<ReflectionOutput>;
 
@@ -244,11 +245,11 @@ export class ReflectionAgent implements Agent<
           appliedChatIds: opts.appliedChatIds,
         })
         .catch((e) =>
-          ctx.log(`lastOrganized 저장 실패(무시): ${e?.message ?? e}`),
+          ctx.log(`lastOrganized 저장 실패(무시): ${errorMessage(e)}`),
         );
       return { ok: true, value };
-    } catch (e: any) {
-      const error = e?.message ?? String(e);
+    } catch (e) {
+      const error = errorMessage(e);
       ctx.log(error);
       await ctx.channel.send(
         '정리에 실패했어. 기록은 그대로 있으니 잠시 후 다시 !회고 해줘.',
@@ -308,8 +309,8 @@ export class ReflectionAgent implements Agent<
           }),
         );
         savedPageIds.push(id);
-      } catch (e: any) {
-        return { savedPageIds, error: (e?.message ?? String(e)) as string };
+      } catch (e) {
+        return { savedPageIds, error: errorMessage(e) };
       }
     }
     return { savedPageIds };

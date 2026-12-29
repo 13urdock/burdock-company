@@ -7,7 +7,7 @@ import {
 } from './agent.types';
 
 export interface CommandMatch {
-  agent: Agent<any, any>;
+  agent: Agent;
   /** 로그·트리거 라벨용: '!회고' 또는 '!회고 @조회' */
   command: string;
   args: string;
@@ -22,12 +22,12 @@ export interface CommandMatch {
  * 주 명령 봇과 하위 명령 봇은 서로를 모른다. 묶는 건 이 레지스트리뿐이다.
  */
 export class AgentRegistry {
-  private byId = new Map<string, Agent<any, any>>();
-  private byCommand = new Map<string, Agent<any, any>>();
-  private bySub = new Map<string, Agent<any, any>>();
-  private byIntent = new Map<string, Agent<any, any>>();
+  private byId = new Map<string, Agent>();
+  private byCommand = new Map<string, Agent>();
+  private bySub = new Map<string, Agent>();
+  private byIntent = new Map<string, Agent>();
 
-  constructor(private readonly agents: Agent<any, any>[]) {
+  constructor(private readonly agents: Agent[]) {
     for (const a of agents) {
       if (this.byId.has(a.id)) throw new Error(`중복 agent id: ${a.id}`);
       this.byId.set(a.id, a);
@@ -54,7 +54,7 @@ export class AgentRegistry {
     }
   }
 
-  all(): readonly Agent<any, any>[] {
+  all(): readonly Agent[] {
     return this.agents;
   }
 
@@ -110,7 +110,7 @@ export class AgentRegistry {
   }
 
   /** topic 을 구독한 봇들 ({ kind: 'event', topic }). 'crypto.*' 처럼 끝이 .* 면 접두어 구독 */
-  subscribers(topic: string): Agent<any, any>[] {
+  subscribers(topic: string): Agent[] {
     return this.agents.filter((a) =>
       a.triggers.some(
         (t) => t.kind === 'event' && topicMatches(t.topic, topic),
@@ -118,7 +118,7 @@ export class AgentRegistry {
     );
   }
 
-  schedules(): { agent: Agent<any, any>; trigger: ScheduleTrigger }[] {
+  schedules(): { agent: Agent; trigger: ScheduleTrigger }[] {
     return this.agents.flatMap((agent) =>
       agent.triggers
         .filter((t): t is ScheduleTrigger => t.kind === 'schedule')

@@ -28,7 +28,7 @@ import { NotionDigestAgent } from './notion-digest/notion-digest.agent';
  */
 export const AGENT_PLUGINS: {
   module: Type<unknown>;
-  agent: Type<Agent<any, any>>;
+  agent: Type<Agent>;
 }[] = [
   { module: ReflectionModule, agent: ReflectionAgent },
   { module: ChatModule, agent: ChatAgent },

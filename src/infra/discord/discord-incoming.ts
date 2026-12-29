@@ -3,6 +3,7 @@ import { Message, MessageType } from 'discord.js';
 import type { IncomingMessage } from '../../core/io/io.types';
 import { DiscordTalkChannel } from './discord-talk.channel';
 import type { TopicChannelIds } from './topic-channels';
+import { errorMessage } from '../../shared/unknown';
 
 const logger = new Logger('Discord');
 
@@ -28,8 +29,8 @@ export function toIncoming(
         if (ch?.isSendable())
           return new DiscordTalkChannel(ch, userId, (p) => ch.send(p));
         logger.warn(`${topic} 채널에 보낼 수 없음 (권한/종류 확인)`);
-      } catch (e: any) {
-        logger.warn(`${topic} 채널 조회 실패: ${e?.message ?? e}`);
+      } catch (e) {
+        logger.warn(`${topic} 채널 조회 실패: ${errorMessage(e)}`);
       }
       return null;
     },

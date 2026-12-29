@@ -3,6 +3,15 @@
  * ⚠️ scripts/notion-inspect.ts / notion-template-dump.ts 실행 결과와 다르면 여기만 고치면 됨.
  */
 
+import type {
+  BlockObjectRequest,
+  BlockObjectResponse,
+  CreatePageParameters,
+  PageObjectResponse,
+  RichTextItemResponse,
+} from '@notionhq/client';
+import { isRecord } from '../../shared/unknown';
+
 /** 일간 회고 페이지 1개 = 회고 항목 1개 (2026-12-06 결정, 하루 1페이지 방식 대체) */
 export interface DailyReflectionPage {
   title: string; // 항목 제목: 짧은 명사구 (문장 아님)
@@ -36,7 +45,7 @@ interface DbDef<P> {
   /** DB id 를 담은 환경변수 이름 */
   envVar: string;
   /** 값 → Notion properties */
-  build(props: P): Record<string, unknown>;
+  build(props: P): NonNullable<CreatePageParameters['properties']>;
 }
 
 export const DAILY = {
@@ -78,8 +87,8 @@ export function buildResearchBlocks(r: {
   subQuestions: string[];
   summary: string;
   sources: { n: number; title: string; url: string }[];
-}): any[] {
-  const blocks: any[] = [
+}): BlockObjectRequest[] {
+  const blocks: BlockObjectRequest[] = [
     heading('heading_2', '요청 정리'),
     ...paragraphs(r.restatement),
   ];
@@ -107,20 +116,20 @@ export function buildResearchBlocks(r: {
 }
 
 /** 빈 줄 기준 문단 → paragraph 블록들 (블록당 2000자 제한) */
-function paragraphs(content: string): any[] {
+function paragraphs(content: string): BlockObjectRequest[] {
   return content
     .split(/\n{2,}/)
     .map((x) => x.trim())
     .filter(Boolean)
     .flatMap((x) => {
-      const out: any[] = [];
+      const out: BlockObjectRequest[] = [];
       for (let i = 0; i < x.length; i += 2000)
         out.push(paragraph(x.slice(i, i + 2000)));
       return out;
     });
 }
 
-function bullet(content: string) {
+function bullet(content: string): BlockObjectRequest {
   return {
     object: 'block',
     type: 'bulleted_list_item',
@@ -154,8 +163,8 @@ export interface DailySectionItem {
  * 항목 1개 → 그 페이지의 Notion children 블록:
  *   heading_3(분류 라벨) → 내용 paragraph(+ #태그) → [굵게 "해결 / 상황" + 내용] → [굵게 "액션" + 내용]
  */
-export function buildItemBlocks(i: DailySectionItem): any[] {
-  const blocks: any[] = [
+export function buildItemBlocks(i: DailySectionItem): BlockObjectRequest[] {
+  const blocks: BlockObjectRequest[] = [
     heading('heading_3', DAILY_TEMPLATE.labels[i.category] ?? i.category),
   ];
   const tagText = i.tags.length ? `  #${i.tags.join(' #')}` : '';
@@ -171,7 +180,7 @@ export function buildItemBlocks(i: DailySectionItem): any[] {
   return blocks;
 }
 
-function paragraph(content: string, bold = false) {
+function paragraph(content: string, bold = false): BlockObjectRequest {
   return {
     object: 'block',
     type: 'paragraph',
@@ -179,15 +188,21 @@ function paragraph(content: string, bold = false) {
   };
 }
 
-function heading(type: 'heading_2' | 'heading_3', content: string) {
-  return { object: 'block', type, [type]: { rich_text: text(content) } };
+function heading(
+  type: 'heading_2' | 'heading_3',
+  content: string,
+): BlockObjectRequest {
+  const body = { rich_text: text(content) };
+  return type === 'heading_2'
+    ? { object: 'block', type, heading_2: body }
+    : { object: 'block', type, heading_3: body };
 }
 
 /** rich_text 1개당 2000자 제한 */
 function text(content: string, bold = false) {
   return [
     {
-      type: 'text',
+      type: 'text' as const,
       text: { content: content.slice(0, 2000) },
       ...(bold ? { annotations: { bold: true } } : {}),
     },
@@ -211,36 +226,52 @@ export interface DailyPageSummary {
 }
 
 /** Notion 페이지 객체 → DailyPageSummary. property 이름은 위 DAILY 상수 기준 */
-export function parseDailyPage(page: any): DailyPageSummary {
-  const props = page?.properties ?? {};
-  const plain = (rt: any[] | undefined) =>
-    (rt ?? []).map((t) => t?.plain_text ?? '').join('');
-  const names = (p: any) =>
-    (p?.multi_select ?? []).map((o: any) => o?.name).filter(Boolean);
+export function parseDailyPage(page: PageObjectResponse): DailyPageSummary {
+  const date = page.properties[DAILY.date];
+  const names = (key: string) => {
+    const p = page.properties[key];
+    return p?.type === 'multi_select'
+      ? p.multi_select.map((o) => o.name).filter(Boolean)
+      : [];
+  };
   return {
     id: page.id,
-    url: page.url ?? '',
-    title: plain(props[DAILY.title]?.title) || '(제목 없음)',
-    date: props[DAILY.date]?.date?.start?.slice(0, 10) ?? '',
-    categories: names(props[DAILY.category]),
-    tags: names(props[DAILY.tags]),
+    url: page.url,
+    title: pageTitle(page),
+    date: (date?.type === 'date' && date.date?.start.slice(0, 10)) || '',
+    categories: names(DAILY.category),
+    tags: names(DAILY.tags),
   };
+}
+
+/** 어떤 DB 든 type 이 title 인 속성(DB 마다 정확히 하나)이 제목 */
+export function pageTitle(page: PageObjectResponse): string {
+  const t = Object.values(page.properties).find((p) => p.type === 'title');
+  return (t && plain(t.title)) || '(제목 없음)';
+}
+
+const plain = (rt: RichTextItemResponse[]) =>
+  rt
+    .map((t) => t.plain_text)
+    .join('')
+    .trim();
+
+/** 블록의 글자. 글자가 없는 종류(구분선, 이미지 등)나 빈 줄이면 '' */
+function blockText(b: BlockObjectResponse): string {
+  const body: unknown = Reflect.get(b, b.type); // 내용이 종류 이름과 같은 칸에 들어 있다 (paragraph.rich_text)
+  if (!isRecord(body) || !Array.isArray(body.rich_text)) return '';
+  return plain(body.rich_text as RichTextItemResponse[]);
 }
 
 /**
  * 페이지 본문 블록 → 사람이 읽을 줄들. buildItemBlocks 가 만든 모양을 거꾸로 읽는다.
  * 분류 라벨 heading 은 제목 옆에 이미 보이므로 뺀다. 모르는 블록 종류는 텍스트만 꺼낸다.
  */
-export function blocksToLines(blocks: any[]): string[] {
+export function blocksToLines(blocks: BlockObjectResponse[]): string[] {
   const labels = new Set(Object.values(DAILY_TEMPLATE.labels));
   const lines: string[] = [];
   for (const b of blocks) {
-    const rt = b?.[b?.type]?.rich_text;
-    if (!Array.isArray(rt)) continue;
-    const text = rt
-      .map((t: any) => t?.plain_text ?? '')
-      .join('')
-      .trim();
+    const text = blockText(b);
     if (!text) continue;
     if (b.type.startsWith('heading_') && labels.has(text)) continue;
     lines.push(text);
@@ -261,7 +292,7 @@ export interface DailyItemBody {
  * 내용 줄 끝의 "  #태그 #태그" 는 태그 property 에 이미 있으므로 뗀다.
  * Annie 가 Notion 에서 직접 블록을 더 썼으면 그 줄들도 현재 구역에 붙는다 (버리지 않음).
  */
-export function parseItemBlocks(blocks: any[]): DailyItemBody {
+export function parseItemBlocks(blocks: BlockObjectResponse[]): DailyItemBody {
   const labels = new Set(Object.values(DAILY_TEMPLATE.labels));
   const out: Record<keyof DailyItemBody, string[]> = {
     text: [],
@@ -270,12 +301,7 @@ export function parseItemBlocks(blocks: any[]): DailyItemBody {
   };
   let zone: keyof DailyItemBody = 'text';
   for (const b of blocks) {
-    const rt = b?.[b?.type]?.rich_text;
-    if (!Array.isArray(rt)) continue;
-    const line = rt
-      .map((t: any) => t?.plain_text ?? '')
-      .join('')
-      .trim();
+    const line = blockText(b);
     if (!line) continue;
     if (b.type.startsWith('heading_') && labels.has(line)) continue;
     if (line === DAILY_TEMPLATE.situation) {

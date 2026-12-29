@@ -7,6 +7,7 @@ import {
   DraftReflection,
   OrganizeResult,
 } from './reflection.types';
+import { asArray, isRecord, toText } from '../../shared/unknown';
 import { settings } from '../../config/settings';
 
 /** 하루치 메모 → 구조화된 회고 (LLM). 파싱 실패 시 1회 재시도 후 예외. */
@@ -39,38 +40,40 @@ export class ReflectionOrganizer {
   }
 }
 
+const isCategory = (v: unknown): v is Category =>
+  (CATEGORIES as readonly unknown[]).includes(v);
+
+const trimmed = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+
+const strings = (v: unknown) =>
+  asArray(v)
+    .map((x) => toText(x).trim())
+    .filter(Boolean);
+
 /** LLM 출력 검증. 형식이 틀리면 예외(→ completeJson 재시도). */
 export function validateOrganizeResult(obj: unknown): OrganizeResult {
-  if (!obj || typeof obj !== 'object') throw new Error('JSON 객체가 아님');
-  const o = obj as {
-    reflections?: unknown;
-    followUps?: unknown;
-  };
-  if (!Array.isArray(o.reflections)) throw new Error('reflections 배열이 없음');
+  if (!isRecord(obj)) throw new Error('JSON 객체가 아님');
+  if (!Array.isArray(obj.reflections))
+    throw new Error('reflections 배열이 없음');
 
-  const reflections: DraftReflection[] = o.reflections
-    .filter(
-      (r: any) =>
-        r && typeof r.what === 'string' && CATEGORIES.includes(r.category),
-    )
-    .map((r: any) => ({
-      // 제목이 빠져도 저장이 막히지 않게 what 앞부분으로 대체
-      title:
-        typeof r.title === 'string' && r.title.trim()
-          ? r.title.trim().slice(0, 100)
-          : r.what.trim().slice(0, 30),
-      what: r.what.trim(),
-      category: r.category as Category,
-      tags: Array.isArray(r.tags)
-        ? r.tags.map((t: any) => String(t).trim()).filter(Boolean)
-        : [],
-      situation: typeof r.situation === 'string' ? r.situation.trim() : '',
-      action: typeof r.action === 'string' ? r.action.trim() : '',
-    }));
-
-  const followUps: string[] = Array.isArray(o.followUps)
-    ? o.followUps.map((q: any) => String(q).trim()).filter(Boolean)
-    : [];
-
-  return { reflections, followUps };
+  const reflections = asArray(obj.reflections).flatMap(
+    (r): DraftReflection[] => {
+      // what·category 가 틀린 항목은 버린다
+      if (!isRecord(r) || typeof r.what !== 'string' || !isCategory(r.category))
+        return [];
+      const what = r.what.trim();
+      return [
+        {
+          // 제목이 빠져도 저장이 막히지 않게 what 앞부분으로 대체
+          title: trimmed(r.title).slice(0, 100) || what.slice(0, 30),
+          what,
+          category: r.category,
+          tags: strings(r.tags),
+          situation: trimmed(r.situation),
+          action: trimmed(r.action),
+        },
+      ];
+    },
+  );
+  return { reflections, followUps: strings(obj.followUps) };
 }

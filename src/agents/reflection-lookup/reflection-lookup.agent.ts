@@ -22,6 +22,7 @@ import {
 import { buildRangeSystemPrompt } from './reflection-lookup.prompt';
 import { USAGE, formatLookup } from './reflection-lookup.format';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 /** 스킬 선언: 라우터가 이 설명을 보고 "지난주 회고 보여줘" 를 이 봇에 보낸다 */
 export const REFLECTION_LOOKUP_ROUTE: AgentRoute = {
@@ -113,8 +114,8 @@ export class ReflectionLookupAgent implements Agent<
         pages.map(async (p) => {
           try {
             bodies.set(p.id, await this.notion.pageLines(p.id));
-          } catch (e: any) {
-            ctx.log(`본문 조회 실패 ${p.id}: ${e?.message ?? e}`);
+          } catch (e) {
+            ctx.log(`본문 조회 실패 ${p.id}: ${errorMessage(e)}`);
             bodies.set(p.id, null);
           }
         }),
@@ -169,8 +170,8 @@ export class ReflectionLookupAgent implements Agent<
         return null;
       }
       return { range: { ...r, label: query.slice(0, 30) }, source: 'llm' };
-    } catch (e: any) {
-      ctx.log(`LLM 기간 추출 실패: ${e?.message ?? e}`);
+    } catch (e) {
+      ctx.log(`LLM 기간 추출 실패: ${errorMessage(e)}`);
       return null;
     }
   }

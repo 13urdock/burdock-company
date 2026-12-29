@@ -4,7 +4,7 @@ import type { Agent, AgentContext, Channel } from './agent.types';
 
 /** 봇에게 넘길 실행 환경을 만든다. at: '오늘'을 정하는 시각 (기본 지금) */
 export function agentContext<I>(
-  agent: Agent<any, any>,
+  agent: Agent,
   logger: Logger,
   opts: { userId: string; input: I; channel: Channel; at?: Date },
 ): AgentContext<I> {

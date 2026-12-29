@@ -5,7 +5,7 @@ const agent = (id: string, triggers: Trigger[]): Agent => ({
   id,
   name: id,
   triggers,
-  run: async () => ({ ok: true, summary: '' }),
+  run: () => Promise.resolve({ ok: true, summary: '' }),
 });
 
 describe('AgentRegistry 하위 명령', () => {

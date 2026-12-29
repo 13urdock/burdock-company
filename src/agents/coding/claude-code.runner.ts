@@ -1,5 +1,6 @@
 import { spawn } from 'child_process';
 import { settings, childEnv } from '../../config/settings';
+import { asArray, isRecord, toText } from '../../shared/unknown';
 
 /**
  * 헤드리스 Claude Code 실행기. `claude -p` 를 자식 프로세스로 띄우고 JSON 결과를 받는다.
@@ -84,11 +85,11 @@ export async function runClaudeCode(opts: {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    child.stdout.on('data', (d) => (stdout += d.toString()));
-    child.stderr.on(
-      'data',
-      (d) => (stderr = (stderr + d.toString()).slice(-4000)),
-    );
+    // 조각 경계에서 한글이 잘려 깨지지 않게 스트림이 글자 단위로 이어 붙이게 한다
+    child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
+    child.stderr
+      .setEncoding('utf8')
+      .on('data', (d: string) => (stderr = (stderr + d).slice(-4000)));
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -100,7 +101,7 @@ export async function runClaudeCode(opts: {
       const json = parseLastJson(stdout);
       resolve({
         ok: !!json && !timedOut,
-        result: String(json?.result ?? spawnError ?? ''),
+        result: toText(json?.result ?? spawnError),
         isError: json ? !!json.is_error : true,
         timedOut,
         costUsd:
@@ -109,9 +110,7 @@ export async function runClaudeCode(opts: {
         durationMs: Date.now() - started,
         sessionId:
           typeof json?.session_id === 'string' ? json.session_id : null,
-        permissionDenials: Array.isArray(json?.permission_denials)
-          ? json.permission_denials.length
-          : 0,
+        permissionDenials: asArray(json?.permission_denials).length,
         exitCode,
         stderrTail: (spawnError ? `${spawnError}\n` : '') + stderr.slice(-800),
       });
@@ -130,16 +129,20 @@ export async function runClaudeCode(opts: {
 }
 
 /** --output-format json 은 객체 하나. 앞에 경고 줄이 섞여도 마지막 '{' 줄부터 파싱 */
-export function parseLastJson(out: string): any | null {
+export function parseLastJson(out: string): Record<string, unknown> | null {
+  const parse = (text: string) => {
+    const v: unknown = JSON.parse(text);
+    return isRecord(v) ? v : null;
+  };
   const t = out.trim();
   if (!t) return null;
   try {
-    return JSON.parse(t);
+    return parse(t);
   } catch {
     const i = t.lastIndexOf('\n{');
     if (i >= 0) {
       try {
-        return JSON.parse(t.slice(i + 1));
+        return parse(t.slice(i + 1));
       } catch {
         /* fallthrough */
       }

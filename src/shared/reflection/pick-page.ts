@@ -19,7 +19,7 @@ const CANCEL = '취소';
 
 export type PickResult =
   | { ok: true; page: DailyPageSummary }
-  | { ok: false; result: AgentResult<any> };
+  | { ok: false; result: AgentResult<never> };
 
 /**
  * 수정·삭제 스킬 공통: 요청 문장 → 기간 → Notion 항목 목록 → 하나 고르기.
@@ -28,7 +28,7 @@ export type PickResult =
  *  - 1개뿐이어도 버튼으로 한 번 고르게 한다 (다음 단계에 확인 버튼이 또 있음)
  */
 export async function pickDailyPage(
-  ctx: AgentContext<any>,
+  ctx: AgentContext,
   notion: NotionService,
   query: string,
   verb: string, // '수정' | '삭제' — 안내 문구용

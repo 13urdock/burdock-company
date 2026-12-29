@@ -12,7 +12,7 @@ import { InboxService } from './inbox.service';
 import { OutletHub } from './outlet-hub';
 
 /** 테스트용 코어: 진짜 접수·라우터·스케줄러에 가짜 봇·DB·LLM 을 끼운다. 화면은 테스트가 붙인다 */
-type Run = (ctx: AgentContext<any>) => ReturnType<Agent['run']>;
+type Run = (ctx: AgentContext) => ReturnType<Agent['run']>;
 const agent = (id: string, run: Run, over: Partial<Agent> = {}): Agent => ({
   id,
   name: id,

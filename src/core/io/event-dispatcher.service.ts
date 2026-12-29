@@ -7,6 +7,7 @@ import { AgentEvent, EventInput } from '../events/event.types';
 import { WatcherService } from '../events/watcher.service';
 import { outputTopic } from '../router/router.types';
 import { OutletHub } from './outlet-hub';
+import { errorMessage } from '../../shared/unknown';
 
 /**
  * 이벤트 → 봇 실행. 버스를 구독하고, topic 을 구독한 봇({ kind: 'event', topic })을 Runner 로 돌린다.
@@ -63,8 +64,8 @@ export class EventDispatcher implements OnApplicationBootstrap {
       // Runner 가 예외를 격리하고 AgentRun 에 기록한다. 한 봇이 실패해도 다음 봇은 돈다
       await this.runner
         .run(agent, ctx, `event:${event.topic}`)
-        .catch((e: any) =>
-          this.logger.error(`${agent.id} 이벤트 실행 실패: ${e?.message ?? e}`),
+        .catch((e: unknown) =>
+          this.logger.error(`${agent.id} 이벤트 실행 실패: ${errorMessage(e)}`),
         );
     }
   }

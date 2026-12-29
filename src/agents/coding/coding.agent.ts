@@ -29,6 +29,7 @@ import {
   summarizeBranch,
 } from './worktree';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 export const CODING_ROUTE: AgentRoute = {
   intent: 'code',
@@ -187,7 +188,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
 
       // 3) 결과 모으기 — 실패한 실행도 남은 변경은 브랜치에 커밋해 둔다 (작업물 보존)
       const leftovers = await commitLeftovers(wt, spec.title).catch((e) => {
-        ctx.log(`남은 변경 커밋 실패: ${e?.message ?? e}`);
+        ctx.log(`남은 변경 커밋 실패: ${errorMessage(e)}`);
         return false;
       });
       const { commits, diffstat } = await summarizeBranch(wt).catch(() => ({

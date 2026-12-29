@@ -9,10 +9,10 @@ export class RunLogService {
   constructor(private readonly prisma: PrismaService) {}
 
   async save(
-    agent: Agent<any, any>,
-    ctx: AgentContext<any>,
+    agent: Agent,
+    ctx: AgentContext,
     trigger: string,
-    result: AgentResult<any>,
+    result: AgentResult,
     startedAt: Date,
   ) {
     const payload =

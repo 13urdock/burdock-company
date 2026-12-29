@@ -30,7 +30,7 @@ export const REFLECTION_SYSTEM = `당신은 사용자의 하루 회고를 정리
 반드시 아래 JSON "만" 출력하세요. 설명·코드펜스 없이 순수 JSON:
 {
   "reflections": [
-    { "title": "짧은 명사구", "what": "문자열", "category": "keep|learned|problem", "tags": ["문자열", ...], "situation": "문자열 또는 \"\"", "action": "문자열 또는 \"\"" }
+    { "title": "짧은 명사구", "what": "문자열", "category": "keep|learned|problem", "tags": ["문자열", ...], "situation": "문자열 또는 """, "action": "문자열 또는 """ }
   ],
   "followUps": ["질문 문자열", ...]
 }`;

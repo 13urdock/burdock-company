@@ -6,12 +6,13 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs'],
+    ignores: ['eslint.config.mjs', 'src/blog/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   eslintPluginPrettierRecommended,
   {
+    linterOptions: { noInlineConfig: true }, // 주석으로 규칙을 끌 수 없다
     languageOptions: {
       globals: {
         ...globals.node,
@@ -26,9 +27,8 @@ export default tseslint.config(
   },
   {
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/no-floating-promises': 'warn',
-      '@typescript-eslint/no-unsafe-argument': 'warn',
+      // 밖에서 온 값은 any 대신 unknown 으로 받고 src/shared/unknown.ts 로 확인한다
+      '@typescript-eslint/no-explicit-any': 'error',
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },

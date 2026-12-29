@@ -37,9 +37,7 @@ export function extractResearch(
       if (Array.isArray(block.content)) {
         for (const r of block.content) seen.set(r.url, r.title);
       } else {
-        searchErrors.push(
-          String((block.content as any)?.error_code ?? 'unknown'),
-        );
+        searchErrors.push(String(block.content?.error_code ?? 'unknown'));
       }
       continue;
     }

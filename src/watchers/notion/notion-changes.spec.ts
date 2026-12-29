@@ -1,6 +1,6 @@
 import { selectChanges, watchTargets } from './notion-changes';
 
-const page = (over: Partial<any> = {}) => ({
+const page = (over: object = {}) => ({
   id: 'p1',
   url: 'https://notion.so/p1',
   title: '제목',

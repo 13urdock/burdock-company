@@ -14,6 +14,7 @@ import {
   compactUserPrompt,
 } from './conversation.prompt';
 import { settings } from '../../config/settings';
+import { errorMessage } from '../../shared/unknown';
 
 /** LLM 에 보낼 대화 창(window): 요약 + 최근 원문 턴 */
 export interface ConversationWindow {
@@ -186,9 +187,9 @@ export class ConversationService {
         )
       ).trim();
       return line || null;
-    } catch (e: any) {
+    } catch (e) {
       this.logger.warn(
-        `세션 #${conversationId} 이어받기 요약 실패: ${e?.message ?? e}`,
+        `세션 #${conversationId} 이어받기 요약 실패: ${errorMessage(e)}`,
       );
       return null;
     }
