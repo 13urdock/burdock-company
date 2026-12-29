@@ -15,6 +15,11 @@ describe('AgentRegistry 하위 명령', () => {
     agent('delete', [{ kind: 'command', name: '!회고', sub: '삭제' }]),
   ]);
 
+  it('명령어 목록은 등록된 것 그대로', () => {
+    expect(reg.commands()).toEqual(['!회고', '!회고 @조회', '!회고 @삭제']);
+    expect(reg.commands('lookup')).toEqual(['!회고 @조회']);
+  });
+
   it('주 명령', () => {
     expect(reg.matchCommand('!회고')).toMatchObject({
       command: '!회고',

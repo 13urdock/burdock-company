@@ -51,4 +51,15 @@ describe('buildRoutes (스킬 레지스트리 → 의도 테이블)', () => {
   it('대화 봇용 능력 목록엔 chat 자신이 없음', () => {
     expect(describeCapabilities(table)).not.toContain('잡담');
   });
+  it('능력 목록에 그 봇의 명령어를 붙인다', () => {
+    const one = buildRoutes([
+      {
+        id: 'blog',
+        route: { intent: 'blog', topic: 'main', capability: '블로그 저장' },
+      },
+    ]);
+    expect(describeCapabilities(one, (id) => [`!${id}`])).toContain(
+      '- 블로그 저장 (명령어: !blog)',
+    );
+  });
 });

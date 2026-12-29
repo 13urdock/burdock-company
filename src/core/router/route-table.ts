@@ -80,10 +80,16 @@ export function agentTopic(table: RouteTable, agentId: string): TopicKey {
   return 'main';
 }
 
-/** 대화 봇에게 알려줄 "할 수 있는 일" 목록 */
-export function describeCapabilities(table: RouteTable): string {
+/** 대화 봇에게 알려줄 "할 수 있는 일" 목록. commandsOf: 봇 id → 그 봇의 명령어 */
+export function describeCapabilities(
+  table: RouteTable,
+  commandsOf: (agentId: string) => string[] = () => [],
+): string {
   return Object.entries(table)
     .filter(([intent]) => intent !== 'chat')
-    .map(([, r]) => `- ${r.capability}`)
+    .map(([, r]) => {
+      const commands = r.kind === 'agent' ? commandsOf(r.agentId) : [];
+      return `- ${r.capability}${commands.length ? ` (명령어: ${commands.join(', ')})` : ''}`;
+    })
     .join('\n');
 }

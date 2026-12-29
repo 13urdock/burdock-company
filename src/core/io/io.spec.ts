@@ -106,6 +106,15 @@ describe('Discord 가 아닌 화면', () => {
     );
   });
 
+  it('없는 명령어는 LLM 에 묻지 않고 등록된 명령어로 답한다', async () => {
+    const t = setup();
+    await t.say('!블로그 저장');
+    const reply = t.log.find((l) => l.startsWith('웹/대화'));
+    expect(reply).toContain('`!블로그` 는 없는 명령어야');
+    expect(reply).toContain('- `!ask`');
+    expect(t.log.join()).not.toContain('분류 입력');
+  });
+
   it('두 화면의 자연어 대화는 같은 기억을 쓴다', async () => {
     const t = setup();
     const other = new FakeScreen('다른화면', t.log);

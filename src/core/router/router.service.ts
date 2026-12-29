@@ -107,6 +107,18 @@ export class RouterService {
       );
     }
 
+    // 없는 명령어를 LLM 에 넘기면 지어낸 답이 나온다 → 등록된 목록으로 답한다
+    if (/^!\p{L}/u.test(text)) {
+      await this.tagIntent(mem, 'command:unknown');
+      const list = [...this.registry.commands(), RESET_COMMAND];
+      await this.say(
+        message,
+        `\`${text.split(/\s+/)[0]}\` 는 없는 명령어야. 지금 쓸 수 있는 것:\n${list.map((c) => `- \`${c}\``).join('\n')}`,
+        mem,
+      );
+      return;
+    }
+
     // 2) LLM 분류. 실패하면 이번 메시지는 건너뛴다 (fallback)
     let c: Classification;
     try {
@@ -210,7 +222,9 @@ export class RouterService {
     const input: ChatInput = {
       conversationId: mem?.conversationId ?? null,
       text,
-      capabilities: describeCapabilities(this.classifier.routes),
+      capabilities: describeCapabilities(this.classifier.routes, (id) =>
+        this.registry.commands(id),
+      ),
     };
     const ctx = agentContext(agent, this.logger, {
       userId: message.userId,

@@ -109,6 +109,23 @@ export class AgentRegistry {
       : null;
   }
 
+  /** 등록된 명령어 전부, 치는 모양 그대로. agentId 를 주면 그 봇 것만 ('!회고 @조회 [어제|지난주]') */
+  commands(agentId?: string): string[] {
+    return this.agents
+      .filter((a) => agentId === undefined || a.id === agentId)
+      .flatMap((a) =>
+        a.triggers.flatMap((t) =>
+          t.kind === 'command'
+            ? [
+                [t.name, t.sub && SUB_PREFIX + t.sub, t.argHint]
+                  .filter(Boolean)
+                  .join(' '),
+              ]
+            : [],
+        ),
+      );
+  }
+
   /** topic 을 구독한 봇들 ({ kind: 'event', topic }). 'crypto.*' 처럼 끝이 .* 면 접두어 구독 */
   subscribers(topic: string): Agent[] {
     return this.agents.filter((a) =>
