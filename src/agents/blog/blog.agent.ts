@@ -22,26 +22,34 @@ import {
 } from '../../shared/blog/post-store';
 import { errorMessage } from '../../shared/unknown';
 import { BlogImages } from './blog.images';
+import { loadWork } from './blog.work';
+import {
+  BlogWriteFlow,
+  describeEvidence,
+  WriteOutcome,
+} from './blog.write-flow';
 
 const USAGE =
-  '`!블로그` 로 남은 글을 보고 버튼으로 골라줘. 바로 하려면 `!블로그 이미지` · `!블로그 저장` · `!블로그 이미지 저장` · `!블로그 로그인`, 한 편만 하려면 뒤에 폴더 이름.';
+  '새 글은 `!블로그 쓰기 <주제>`, 봇이 쓴 글은 `!블로그 고치기 <폴더>` · `!블로그 근거 <폴더>`. `!블로그` 로 남은 글을 보고 버튼으로 골라줘. 바로 하려면 `!블로그 이미지` · `!블로그 저장` · `!블로그 이미지 저장` · `!블로그 로그인`, 한 편만 하려면 뒤에 폴더 이름.';
 
-type Step = 'images' | 'save' | 'login';
+type Step = 'write' | 'images' | 'save' | 'login';
 const WORDS: Record<string, Step> = {
   이미지: 'images',
   저장: 'save',
   로그인: 'login',
 };
 const MENU: { label: string; steps: Step[] }[] = [
+  { label: '새 글 쓰기', steps: ['write'] },
   { label: '이미지 만들고 저장', steps: ['images', 'save'] },
   { label: '이미지만', steps: ['images'] },
   { label: '저장만', steps: ['save'] },
   { label: '네이버 로그인', steps: ['login'] },
 ];
+const NEEDS_POSTS: Step[] = ['images', 'save'];
 const CANCEL = '취소';
 
 /**
- * !블로그 — src/blog 의 원고에 이미지를 만들고 네이버에 임시저장한다. 발행은 사람이 한다.
+ * !블로그 — 홈판 규칙대로 원고를 쓰고(blog.write-flow.ts), src/blog 의 원고에 이미지를 만들고 네이버에 임시저장한다. 발행은 사람이 한다.
  * 부른 자리에서 그대로 진행한다 (topic: main). 터미널에서는 scripts/blog.ts 가 같은 봇을 부른다.
  */
 @Injectable()
@@ -49,14 +57,19 @@ export class BlogAgent implements Agent<CommandInput> {
   readonly id = 'blog';
   readonly name = '블로그';
   readonly triggers: Trigger[] = [
-    { kind: 'command', name: '!블로그', argHint: '[이미지] [저장] [폴더]' },
+    {
+      kind: 'command',
+      name: '!블로그',
+      argHint:
+        '[쓰기 <주제> | 이미지 저장 | 고치기 <폴더> | 근거 <폴더> | 로그인]',
+    },
   ];
   readonly needs: Capability[] = ['interactive', 'llm', 'longRunning'];
   readonly route: AgentRoute = {
     intent: 'blog',
     topic: 'main',
     capability:
-      'PC 의 원고 폴더에 있는 네이버 블로그 글의 목록 보기, 썸네일·이미지 만들기, 네이버에 임시저장, 네이버 로그인. 글을 새로 써 주거나 발행하지는 못함.',
+      '주제를 받아 네이버 블로그 글 원고 쓰기 (웹 검색으로 팩트 확인, 홈판 규칙 검사). 쓴 원고 고치기, 목록 보기, 썸네일·이미지 만들기, 네이버에 임시저장, 네이버 로그인. 발행은 못 함.',
   };
 
   /** 창 하나로 글을 쓰므로 한 번에 하나만 */
@@ -65,6 +78,7 @@ export class BlogAgent implements Agent<CommandInput> {
   constructor(
     private readonly images: BlogImages,
     private readonly naver: NaverBlogService,
+    private readonly writing: BlogWriteFlow,
   ) {}
 
   async run(ctx: AgentContext<CommandInput>): Promise<AgentResult> {
@@ -82,6 +96,12 @@ export class BlogAgent implements Agent<CommandInput> {
 
   private async start(ctx: AgentContext<CommandInput>): Promise<AgentResult> {
     const words = ctx.input.args.split(/\s+/).filter(Boolean);
+    const rest = words.slice(1).join(' ');
+    if (words[0] === '쓰기') return this.write(ctx, rest);
+    if (words[0] === '고치기') return this.revise(ctx, rest);
+    if (words[0] === '근거') return this.evidence(ctx, rest);
+    if (!words.length && wantsNewPost(ctx.input.text ?? ''))
+      return this.write(ctx, topicIn(ctx.input.text ?? ''));
     let steps = words.flatMap((w) => WORDS[w] ?? []);
     const names = words.filter((w) => !WORDS[w]);
     const all = loadPosts();
@@ -103,11 +123,84 @@ export class BlogAgent implements Agent<CommandInput> {
       if (!steps.length) return { ok: true, summary: '블로그 목록만 봄' };
     }
     if (steps.includes('login')) return this.login(ctx);
+    if (steps.includes('write')) return this.write(ctx, '');
     if (!posts.length) {
       await ctx.channel.send(emptyMessage());
       return { ok: true, summary: '처리할 글 없음' };
     }
 
+    return this.prepare(ctx, posts, steps);
+  }
+
+  private async write(
+    ctx: AgentContext<CommandInput>,
+    topic: string,
+  ): Promise<AgentResult> {
+    if (!topic) {
+      const r = await ctx.channel.ask({
+        type: 'text',
+        question:
+          '무슨 주제로 쓸까? 자료 링크나 직접 겪은 일이 있으면 같이 적어줘.',
+        timeoutMs: settings.blog.writeAskTimeoutMs,
+      });
+      topic = r.status === 'answered' ? r.value.trim() : '';
+      if (!topic) return fail('주제 없음', 'ASK_TIMEOUT');
+    }
+    return this.afterWriting(ctx, await this.writing.create(ctx, topic));
+  }
+
+  private async revise(
+    ctx: AgentContext<CommandInput>,
+    name: string,
+  ): Promise<AgentResult> {
+    if (!loadPosts().some((p) => p.name === name))
+      return this.unknownPost(ctx, name);
+    return this.afterWriting(ctx, await this.writing.revise(ctx, name));
+  }
+
+  private async evidence(
+    ctx: AgentContext,
+    name: string,
+  ): Promise<AgentResult> {
+    const work = name ? loadWork(name) : null;
+    if (!work) return this.unknownPost(ctx, name);
+    await ctx.channel.send(describeEvidence(work));
+    return { ok: true, summary: `근거 보기: ${work.draft.title}` };
+  }
+
+  private async unknownPost(
+    ctx: AgentContext,
+    name: string,
+  ): Promise<AgentResult> {
+    await ctx.channel.send(
+      `그런 글을 못 찾았어: ${name || '(폴더 이름 없음)'}\n${USAGE}`,
+    );
+    return fail('모르는 글', 'BAD_INPUT');
+  }
+
+  private async afterWriting(
+    ctx: AgentContext,
+    r: WriteOutcome,
+  ): Promise<AgentResult> {
+    if (r.status === 'cancelled') {
+      await ctx.channel.send('그만뒀어. 저장한 건 없어.');
+      return { ok: true, summary: '블로그 글쓰기 그만둠' };
+    }
+    if (r.status === 'rejected') {
+      await ctx.channel.send(r.reason);
+      return fail(r.reason, 'BAD_INPUT');
+    }
+    if (!r.saveNow) return { ok: true, summary: `블로그 원고: ${r.title}` };
+    const posts = loadPosts().filter((p) => p.name === r.name);
+    return this.prepare(ctx, posts, ['images', 'save']);
+  }
+
+  /** 이미지와 네이버 저장 */
+  private async prepare(
+    ctx: AgentContext,
+    posts: BlogPost[],
+    steps: Step[],
+  ): Promise<AgentResult> {
     const imagesFailed = steps.includes('images')
       ? await this.makeImages(ctx, posts)
       : 0;
@@ -128,7 +221,7 @@ export class BlogAgent implements Agent<CommandInput> {
   ): Promise<Step[] | null> {
     const list = posts.map((p) => `- ${p.post.title || p.name} — ${state(p)}`);
     const choices = MENU.filter(
-      (m) => posts.length || m.steps.includes('login'),
+      (m) => posts.length || !NEEDS_POSTS.some((s) => m.steps.includes(s)),
     );
     const r = await ctx.channel.ask({
       type: 'choice',
@@ -273,12 +366,26 @@ export class BlogAgent implements Agent<CommandInput> {
   }
 }
 
+/** "금리 인하로 블로그 글 써줘" 는 새 글, "블로그 글 저장해줘" 는 아니다 */
+export const wantsNewPost = (text: string) =>
+  /써|쓰(기|자|고 ?싶)|쓸래|작성/.test(text) &&
+  !/저장|이미지|로그인|목록|보여|써(둔|놓)|작성한/.test(text);
+
+/** 주제가 될 말이 없으면 '' (= 되묻는다). 있으면 뜻이 상하지 않게 원문 그대로 */
+export function topicIn(text: string): string {
+  const left = text.replace(
+    /네이버|홈판|블로그|포스팅|포스트|원고|새로운|새|글|하나|한 ?편|좀|써\S*|쓰\S*|작성\S*|[을를에로의은는이가?!.~\s]/g,
+    '',
+  );
+  return left ? text.trim() : '';
+}
+
 function fail(summary: string, error: string): AgentResult {
   return { ok: false, summary, error };
 }
 
 const emptyMessage = () =>
-  `남은 글이 없어. \`${BLOG_DIR}\` 에 원고(.md)를 넣어줘.`;
+  `남은 글이 없어. \`${BLOG_DIR}\` 에 원고(.md)를 넣거나 새로 쓰면 돼.`;
 
 /** Discord 버튼 질문은 한 메시지(2000자)라 긴 목록은 줄인다 */
 function clip(lines: string[], max = 15): string {

@@ -20,7 +20,8 @@
  *   (인용구N)문장         → 그 줄 전체를 N번 인용구 스타일로 (1~6). 줄 안의 볼드·색 표시는 지운다
  *   [이미지N - 메모]       → 이미지 자리. 다음 줄 '검색 키워드: ...' 가 이미지 지시
  *      검색 키워드: 코스피 전광판          → Unsplash 에서 고름
- *      검색 키워드: 직접 제작 — 비교표 ...  → AI 가 인포그래픽 제작
+ *      검색 키워드: 직접 제작 — 비교표 ...  → AI 가 인포그래픽 제작 ('검색 키워드:' 는 없어도 된다)
+ *      위치: "앞 문단 첫머리"               → 사람이 보는 표시. 네이버에는 안 들어간다
  *   [광고], [링크1 - ...] 등 나머지 [..] 줄 → 글자 그대로 둠(나중에 직접 교체할 자리 표시)
  */
 // 네이버 에디터 배경색 팔레트에 실제로 있는 값만 써야 클릭이 된다(data/format-bgcolor.html 에서 확인).
@@ -104,6 +105,13 @@ const plainText = (s: string) =>
     .map((x) => x.text)
     .join('');
 
+/** i 다음의 빈 줄이 아닌 줄 번호 */
+function nextLine(lines: string[], i: number): number {
+  do i++;
+  while (i < lines.length && !lines[i].trim());
+  return i;
+}
+
 const TAGS_HEADER = /^(?:해시)?태그\s*:/;
 const onlyTags = (s: string) => /^(?:#[^\s#]+\s*)*$/.test(s.trim());
 
@@ -141,10 +149,18 @@ export function parsePostMd(md: string): ParsedPost {
     const line = body[i];
     const img = line.trim().match(/^\[이미지\s*(\d+)\s*(?:[-–—:]\s*(.*))?\]$/);
     if (img) {
-      const next = (body[i + 1] ?? '').trim();
-      const kw = next.match(/^검색\s*키워드\s*:\s*(.*)$/);
+      // 뒤따르는 '위치: …' 는 사람이 보는 표시라 건너뛴다. 사이에 빈 줄이 있어도 된다
+      let at = nextLine(body, i);
+      if (/^위치\s*:/.test(body[at]?.trim() ?? '')) {
+        i = at;
+        at = nextLine(body, i);
+      }
+      const next = body[at]?.trim() ?? '';
+      const kw =
+        next.match(/^검색\s*키워드\s*:\s*(.*)$/) ??
+        next.match(/^(직접\s*제작.*)$/);
       let keyword = kw ? kw[1].trim() : '';
-      if (kw) i++;
+      if (kw) i = at;
       const make = /^직접\s*제작/.test(keyword);
       if (make) keyword = keyword.replace(/^직접\s*제작\s*[-–—:]?\s*/, '');
       blocks.push({

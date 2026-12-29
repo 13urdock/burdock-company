@@ -24,7 +24,8 @@ and is marked as planned, not shipped.
 
 ### Blog bot
 
-`!블로그` in the main channel turns local drafts into Naver blog drafts. Publishing stays manual.
+`!블로그` in the main channel writes a post from a topic (web research, then a draft that code checks
+against countable style rules and sends back for a limited number of rewrites) and saves it as a Naver blog draft. Publishing stays manual.
 
 - Each post is a folder with a `post.md` (title, body with light inline markup, hashtags, image slots).
 - Images: a 1080×1080 thumbnail and body images, either from Unsplash or by rendering an LLM-written

@@ -36,6 +36,19 @@ describe('parsePostMd', () => {
     ]);
   });
 
+  it('홈판 형식의 이미지 표시: 위치 줄은 버리고 직접 제작을 읽는다', () => {
+    expect(
+      body(
+        '[이미지3 — 본문 45% 지점]\n\n위치: “앞 문단”\n\n직접 제작 — 환산표\n[이미지4 — 60%]\n위치: “앞”\n\n다음 문단',
+      ).blocks,
+    ).toEqual([
+      expect.objectContaining({ slot: 3, mode: 'make', keyword: '환산표' }),
+      expect.objectContaining({ slot: 4, keyword: '' }),
+      expect.objectContaining({ type: 'line', plain: '' }),
+      expect.objectContaining({ type: 'line', plain: '다음 문단' }),
+    ]);
+  });
+
   it('인용구 안의 서식 표시는 글자만 남긴다', () => {
     expect(body('(인용구3)**중요한** (분홍)말(분홍)').blocks).toEqual([
       { type: 'quote', style: 'quotation_bubble', text: '중요한 말' },

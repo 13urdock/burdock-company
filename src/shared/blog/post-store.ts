@@ -12,6 +12,7 @@ import { BodyBlock, ParsedPost, parsePostMd } from './post-md';
  */
 export const BLOG_DIR = path.resolve(process.cwd(), 'src', 'blog');
 const DONE = '_done';
+export const DONE_DIR = path.join(BLOG_DIR, DONE);
 const MANIFEST = 'images.json';
 
 /** 이미지 만들기가 쓰고, 저장하기가 읽는 기록 */
@@ -124,6 +125,22 @@ export function readManifest(dir: string): ImageManifest {
 
 export function writeManifest(dir: string, m: ImageManifest): void {
   fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(m, null, 2));
+}
+
+/** 원고가 바뀌면 봇이 만든 이미지는 옛 숫자를 담고 있다. 지우지 않고 _before 로 옮겨 다시 만들게 한다 */
+export function setAsideImages(dir: string): void {
+  const m = readManifest(dir);
+  const made = [m.thumbnail, ...Object.values(m.slots)].flatMap(
+    (r) => r?.file ?? [],
+  );
+  const html = made.map((f) => f.replace(/\.\w+$/, '.html'));
+  const files = new Set([...made, ...html, MANIFEST]);
+  for (const f of files) {
+    const from = existing(dir, f);
+    if (!from) continue;
+    fs.mkdirSync(path.join(dir, '_before'), { recursive: true });
+    fs.renameSync(from, path.join(dir, '_before', path.basename(f)));
+  }
 }
 
 const isImageRecord = (v: unknown): v is ImageRecord =>

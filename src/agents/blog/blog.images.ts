@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { settings } from '../../config/settings';
-import { HtmlRenderer } from '../../infra/browser/html-to-png';
+import { HtmlRenderer, Size, SQUARE } from '../../infra/browser/html-to-png';
 import { TextLlm } from '../../infra/llm/text-llm.service';
 import {
   downloadUnsplash,
@@ -98,7 +98,7 @@ export class BlogImages {
       query,
       s.keyword,
       path.join(p.dir, file),
-      false,
+      sizeIn(s.keyword),
     );
     return { file, source: 'unsplash', credit: photo.credit, query };
   }
@@ -110,6 +110,7 @@ export class BlogImages {
   ): Promise<ImageRecord> {
     const file = `image${s.slot}.png`;
     const htmlPath = path.join(p.dir, `image${s.slot}.html`);
+    const size = sizeIn(s.keyword) ?? SQUARE;
     if (!fs.existsSync(htmlPath)) {
       const answer = await this.llm.complete(
         INFOGRAPHIC_PROMPT,
@@ -117,6 +118,7 @@ export class BlogImages {
           request: s.keyword,
           title: p.post.title,
           body: p.post.plainBody,
+          size,
         }),
         settings.blog.infographicMaxTokens,
       );
@@ -125,6 +127,7 @@ export class BlogImages {
     await renderer.toPng(
       fs.readFileSync(htmlPath, 'utf8'),
       path.join(p.dir, file),
+      size,
     );
     return { file, source: 'generated' };
   }
@@ -153,7 +156,7 @@ export class BlogImages {
           q,
           `Thumbnail background for: ${p.post.title}`,
           photoFile,
-          true,
+          SQUARE,
         );
         await renderer.toPng(
           thumbnailHtml(photoFile, p.post.title),
@@ -200,9 +203,14 @@ export class BlogImages {
     query: string,
     intent: string,
     outPath: string,
-    square: boolean,
+    size?: Size,
   ): Promise<UnsplashPhoto> {
-    const shape = square ? 'squarish' : 'landscape';
+    const shape =
+      size === SQUARE
+        ? 'squarish'
+        : size && size.height > size.width
+          ? 'portrait'
+          : 'landscape';
     let found = await searchUnsplash(query, shape);
     if (!found.length)
       found = await searchUnsplash(
@@ -211,7 +219,7 @@ export class BlogImages {
       );
     if (!found.length) throw new Error(`Unsplash 결과 없음: "${query}"`);
     const photo = await this.pickPhoto(found, intent);
-    await downloadUnsplash(photo, outPath, square);
+    await downloadUnsplash(photo, outPath, size);
     return photo;
   }
 
@@ -232,6 +240,12 @@ export class BlogImages {
       .catch(() => '');
     return found[Number(answer.match(/\d+/)?.[0] ?? 0)] ?? found[0];
   }
+}
+
+/** '환산표 (1200x800px)' → 1200x800. 없으면 undefined */
+export function sizeIn(keyword: string): Size | undefined {
+  const m = keyword.match(/(\d{3,4})\s*[x×]\s*(\d{3,4})/);
+  return m ? { width: +m[1], height: +m[2] } : undefined;
 }
 
 /** 응답에서 HTML 만. 끝까지 온 문서가 아니면 throw (반쪽짜리 그림을 막는다) */

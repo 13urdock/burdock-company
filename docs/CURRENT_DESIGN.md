@@ -57,6 +57,7 @@
 | `@nestjs/schedule` 로 크론 등록 | `node-cron` 을 `AgentScheduler` 가 직접 등록 | 시간대는 `SCHEDULE_TIMEZONE` |
 | Discord 게이트웨이가 봇을 바로 실행 | 입출력(화면)과 코어를 분리 | 웹 대시보드에서도 쓰려고 (12-29) |
 | 블로그는 `scripts/` 의 별도 도구 | `!블로그` 봇. #메인에서만 쓰고 터미널은 같은 봇의 다른 화면 | `NAVER_BLOG_AUTOMATION.md` (12-29) |
+| 글쓰기 규칙은 프롬프트로 지시 | 셀 수 있는 규칙은 코드가 세고 어긋난 것만 모델에게 돌려준다. 프롬프트는 셀 수 없는 것만 | `src/shared/blog/draft-rules.ts` (12-29) |
 | 이벤트는 BullMQ + Redis | 앱 안의 EventBus + 폴링 감시자 | 웹훅은 나중 (12-17) |
 
 ## 계획에 없었는데 추가된 하네스

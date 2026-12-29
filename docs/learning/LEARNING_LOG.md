@@ -17,6 +17,7 @@
 - [ ] 10. 설정을 한곳에서 읽기 — 단일 출처(single source of truth), 타입으로 추론되는 설정 객체, 린트로 우회 막기 (`src/config/`)
 - [ ] 11. 코어와 화면 분리 — 포트와 어댑터(ports and adapters), 의존 방향, 가짜 화면으로 테스트하기 (`core/io/`, `infra/discord/`)
 - [ ] 12. API 없는 사이트 다루기 — 브라우저 자동화, 고정 대기 대신 결과로 성공 판정, 가짜 화면으로 검증 (`infra/naver/`, `agents/blog/`)
+- [ ] 13. LLM 출력 검증 반복 — 생성과 판정 분리, 구조화된 출력, 어긋난 것만 되돌려 주기, 끝내는 조건 (`agents/blog/blog.writer.ts`, `shared/blog/draft-rules.ts`)
 
 ## 세션 기록
 

@@ -18,7 +18,7 @@ import {
   buildResearchUserMessage,
   validateRestated,
 } from './research.prompt';
-import { Source, extractResearch } from './research.sources';
+import { Source, extractResearch } from '../../infra/llm/web-sources';
 import { settings } from '../../config/settings';
 import { errorMessage } from '../../shared/unknown';
 

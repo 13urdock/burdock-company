@@ -1,4 +1,4 @@
-import { extractResearch } from './research.sources';
+import { extractResearch } from './web-sources';
 
 const cite = (url: string, cited_text: string) => ({
   type: 'web_search_result_location' as const,

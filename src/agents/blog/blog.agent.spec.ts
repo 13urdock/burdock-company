@@ -10,6 +10,7 @@ import * as store from '../../shared/blog/post-store';
 import { parsePostMd } from '../../shared/blog/post-md';
 import { BlogAgent, toDraft } from './blog.agent';
 import { type BlogImages, extractHtml } from './blog.images';
+import { BlogWriteFlow } from './blog.write-flow';
 
 jest.mock('../../shared/blog/post-store', () => ({
   ...jest.requireActual<typeof store>('../../shared/blog/post-store'),
@@ -67,7 +68,11 @@ function setup(
       return Promise.resolve({ made: ['썸네일'], failed: [] });
     },
   };
-  const agent = new BlogAgent(images as BlogImages, naver as NaverBlogService);
+  const agent = new BlogAgent(
+    images as BlogImages,
+    naver as NaverBlogService,
+    new BlogWriteFlow(null as never),
+  );
   const sent: string[] = [];
   const asked: AskSpec[] = [];
   const answers = [...(opts.answers ?? [])];

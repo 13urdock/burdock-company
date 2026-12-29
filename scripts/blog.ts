@@ -2,6 +2,7 @@
  * 터미널에서 블로그 봇 쓰기. Discord 의 !블로그 와 같은 봇이고, 화면만 터미널이다.
  *
  *   blog                    남은 글 보고 고르기
+ *   blog write <주제>       홈판 규칙대로 새 글 쓰기
  *   blog images [폴더]      썸네일·이미지 만들기
  *   blog post   [폴더]      네이버에 임시저장
  *   blog all    [폴더]      이미지 만들고 저장
@@ -17,6 +18,7 @@ import type { AskSpec, Channel } from '../src/core/agent/agent.types';
 import { errorMessage } from '../src/shared/unknown';
 
 const ARGS: Record<string, string> = {
+  write: '쓰기',
   images: '이미지',
   post: '저장',
   all: '이미지 저장',
@@ -50,7 +52,8 @@ const terminal: Channel = {
 
 async function main() {
   const [sub, ...rest] = process.argv.slice(2);
-  if (sub && !ARGS[sub]) throw new Error('blog [images|post|all|login] [폴더]');
+  if (sub && !ARGS[sub])
+    throw new Error('blog [write|images|post|all|login] [주제나 폴더]');
   const app = await NestFactory.createApplicationContext(BlogModule, {
     logger: ['error', 'warn', 'log'],
   });

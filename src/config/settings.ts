@@ -189,6 +189,20 @@ export function buildSettings(env: EnvReader) {
       ),
       /** 무엇을 할지 고르는 버튼 */
       askTimeoutMs: 5 * MIN,
+      /** 글쓰기: 주제 확인, 고칠 점 쓰기, 원고 읽기 */
+      writeAskTimeoutMs: 20 * MIN,
+      /** 자료를 찾는 웹 검색 최대 횟수 (비용 상한) */
+      maxSearches: 10,
+      researchMaxTokens: 16000,
+      planMaxTokens: 4000,
+      draftMaxTokens: 12000,
+      reviewMaxTokens: 3000,
+      /** 초안 뒤 다시 쓰기 최대 횟수. 그래도 남은 것은 원고와 함께 알려준다 */
+      maxRewrites: 5,
+      /** 뜻을 읽는 검토(LLM) 최대 횟수 */
+      maxReviews: 3,
+      /** 답의 형식이 틀렸을 때까지 합쳐 같은 것을 묻는 횟수 */
+      maxAsks: 3,
       /** 열린 창에서 직접 로그인하고 Yes 를 누를 때까지 */
       loginTimeoutMs: 10 * MIN,
       infographicMaxTokens: 8000,

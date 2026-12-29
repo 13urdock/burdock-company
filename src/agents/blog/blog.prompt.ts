@@ -26,16 +26,17 @@ export function infographicMessage(o: {
   request: string;
   title: string;
   body: string;
+  size: { width: number; height: number };
 }): string {
-  return `Request (Korean): ${o.request}\n\n--- POST TITLE ---\n${o.title}\n\n--- POST BODY (the only allowed source of facts) ---\n${o.body}`;
+  return `Canvas: ${o.size.width}px wide, ${o.size.height}px high\nRequest (Korean): ${o.request}\n\n--- POST TITLE ---\n${o.title}\n\n--- POST BODY (the only allowed source of facts) ---\n${o.body}`;
 }
 
 /** '직접 제작' 이미지. 원고에 있는 사실만 쓰게 한다 */
 export const INFOGRAPHIC_PROMPT = `You are an information designer for a Korean personal-finance blog on Naver.
-Produce ONE self-contained HTML document that renders a 1080x1080px infographic.
+Produce ONE self-contained HTML document that renders an infographic at the canvas size given in the message.
 
 Hard rules:
-- Canvas: html and body exactly 1080px x 1080px, margin 0, overflow hidden. Everything must fit inside.
+- Canvas: html and body exactly the given width and height, margin 0, overflow hidden. Everything must fit inside.
 - All visible text in Korean (numbers, %, tickers are fine).
 - Font: include <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=block" rel="stylesheet"> and use font-family 'Noto Sans KR','Malgun Gothic',sans-serif.
 - Use ONLY facts and numbers that appear in the provided post. Never invent or estimate data. If something is not in the post, leave it out.

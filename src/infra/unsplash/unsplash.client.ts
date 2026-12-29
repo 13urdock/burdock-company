@@ -28,7 +28,7 @@ function withKey(url: string): string {
 
 export async function searchUnsplash(
   query: string,
-  orientation: 'landscape' | 'squarish',
+  orientation: 'landscape' | 'portrait' | 'squarish',
 ): Promise<UnsplashPhoto[]> {
   const url = `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=10&orientation=${orientation}&content_filter=high`;
   const body: unknown = await (await get(withKey(url))).json();
@@ -49,13 +49,15 @@ export async function searchUnsplash(
     .filter((p) => p.rawUrl);
 }
 
-/** square 면 1:1 로 잘라서, 아니면 가로 1600px 로 받는다 */
+/** crop 을 주면 그 크기로 잘라서, 아니면 가로 1600px 로 받는다 */
 export async function downloadUnsplash(
   photo: UnsplashPhoto,
   outPath: string,
-  square: boolean,
+  crop?: { width: number; height: number },
 ): Promise<void> {
-  const size = square ? '&w=1080&h=1080&fit=crop&crop=entropy' : '&w=1600';
+  const size = crop
+    ? `&w=${crop.width}&h=${crop.height}&fit=crop&crop=entropy`
+    : '&w=1600';
   const base = photo.rawUrl + (photo.rawUrl.includes('?') ? '' : '?');
   const r = await get(`${base}${size}&fm=jpg&q=85`);
   fs.writeFileSync(outPath, Buffer.from(await r.arrayBuffer()));
