@@ -20,7 +20,8 @@ import {
   parseDateRange,
 } from '../../shared/reflection/date-range';
 import { buildRangeSystemPrompt } from './reflection-lookup.prompt';
-import { DETAIL_LIMIT, USAGE, formatLookup } from './reflection-lookup.format';
+import { USAGE, formatLookup } from './reflection-lookup.format';
+import { settings } from '../../config/settings';
 
 /** 스킬 선언: 라우터가 이 설명을 보고 "지난주 회고 보여줘" 를 이 봇에 보낸다 */
 export const REFLECTION_LOOKUP_ROUTE: AgentRoute = {
@@ -104,7 +105,10 @@ export class ReflectionLookupAgent implements Agent<
 
     // 3) 본문: 적을 때만. 한 페이지 실패는 그 항목만 "(본문을 못 불러왔어)" 로 (전체는 계속)
     const bodies = new Map<string, string[] | null>();
-    if (pages.length > 0 && pages.length <= DETAIL_LIMIT) {
+    if (
+      pages.length > 0 &&
+      pages.length <= settings.reflectionLookup.detailLimit
+    ) {
       await Promise.all(
         pages.map(async (p) => {
           try {
@@ -158,7 +162,7 @@ export class ReflectionLookupAgent implements Agent<
         query,
         validateLlmRange,
         1,
-        200,
+        settings.reflectionLookup.maxTokens,
       );
       if ('error' in r) {
         ctx.log(`LLM 도 기간을 못 정함: ${r.error}`);

@@ -14,46 +14,29 @@ import {
   detectSignals,
   RsiZone,
 } from './crypto-signals';
+import { settings } from '../../config/settings';
 
 export const CRYPTO_TOPIC = 'crypto.signal';
+// 봉 길이에 맞춘 값들이라 하나만 바꾸면 안 된다 (candlesPerDay 도 함께) → 설정으로 빼지 않는다
 const TIMEFRAME = '1h';
 const TIMEFRAME_MS = 3600_000;
 const CANDLES = 200; // RSI 가 안정되려면 기간(14)보다 넉넉히
 
-function envList(v: string | undefined, fallback: string[]): string[] {
-  const list = (v ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return list.length ? list : fallback;
-}
-
 /**
  * 코인 시세 감시자. 거래소 "공개" 시세(캔들)만 읽는다.
  * API 키를 아예 넣지 않으므로 잔고·주문 같은 비공개 기능은 호출 자체가 불가능하다 (분석·학습 전용).
- * .env: CRYPTO_EXCHANGE(기본 upbit) · CRYPTO_WATCH(기본 BTC/KRW,ETH/KRW) · CRYPTO_INTERVAL_MIN(기본 5)
- *       CRYPTO_MOVE_PCT(기본 5) · CRYPTO_WATCH_DISABLED=1 이면 끔
+ * 설정: settings.crypto
  */
 @Injectable()
 export class CryptoMarketWatcher implements Watcher {
   readonly id = 'crypto-market';
-  readonly intervalMs = Number(process.env.CRYPTO_INTERVAL_MIN ?? 5) * 60_000;
-  private readonly exchangeId = process.env.CRYPTO_EXCHANGE ?? 'upbit';
-  private readonly symbols = envList(process.env.CRYPTO_WATCH, [
-    'BTC/KRW',
-    'ETH/KRW',
-  ]);
-  private readonly options = {
-    ...DEFAULT_SIGNAL_OPTIONS,
-    movePct: Number(
-      process.env.CRYPTO_MOVE_PCT ?? DEFAULT_SIGNAL_OPTIONS.movePct,
-    ),
-  };
+  readonly intervalMs = settings.crypto.intervalMs;
+  private readonly exchangeId = settings.crypto.exchange;
+  private readonly symbols = settings.crypto.symbols;
   private exchange: ccxt.Exchange | null = null;
 
   disabledReason(): string | null {
-    if (process.env.CRYPTO_WATCH_DISABLED === '1')
-      return 'CRYPTO_WATCH_DISABLED=1';
+    if (settings.crypto.disabled) return 'CRYPTO_WATCH_DISABLED=1';
     if (!exchangeClass(this.exchangeId))
       return `모르는 거래소 CRYPTO_EXCHANGE=${this.exchangeId}`;
     return null;
@@ -84,7 +67,7 @@ export class CryptoMarketWatcher implements Watcher {
           candles,
           prev,
           dayKey,
-          this.options,
+          DEFAULT_SIGNAL_OPTIONS,
         );
         if (zone && zone !== prev) await ctx.store.set(zoneKey, zone);
         for (const s of signals) {
@@ -107,7 +90,10 @@ export class CryptoMarketWatcher implements Watcher {
   private client(): ccxt.Exchange {
     if (!this.exchange) {
       const Ctor = exchangeClass(this.exchangeId)!;
-      this.exchange = new Ctor({ enableRateLimit: true, timeout: 15_000 }); // 키 없음 = 공개 API 만
+      this.exchange = new Ctor({
+        enableRateLimit: true,
+        timeout: settings.crypto.requestTimeoutMs,
+      }); // 키 없음 = 공개 API 만
     }
     return this.exchange;
   }

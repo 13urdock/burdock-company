@@ -15,6 +15,7 @@ import {
   DISCLAIMER,
   formatHeader,
 } from './crypto-alert.format';
+import { settings } from '../../config/settings';
 
 /**
  * 코인 신호 해설 봇. crypto.signal 이벤트를 받아 숫자 요약(코드) + 해설(LLM)을 #코인(없으면 #알림)에 올린다.
@@ -42,7 +43,11 @@ export class CryptoAlertAgent implements Agent<
     let llmError: string | undefined;
     try {
       explain = (
-        await this.llm.complete(CRYPTO_EXPLAIN_SYSTEM, JSON.stringify(p), 600)
+        await this.llm.complete(
+          CRYPTO_EXPLAIN_SYSTEM,
+          JSON.stringify(p),
+          settings.crypto.explainMaxTokens,
+        )
       ).trim();
     } catch (e: any) {
       llmError = String(e?.message ?? e);

@@ -7,6 +7,7 @@ import {
   DraftReflection,
   OrganizeResult,
 } from './reflection.types';
+import { settings } from '../../config/settings';
 
 /** 하루치 메모 → 구조화된 회고 (LLM). 파싱 실패 시 1회 재시도 후 예외. */
 @Injectable()
@@ -33,7 +34,7 @@ export class ReflectionOrganizer {
       }),
       validateOrganizeResult,
       1,
-      8000, // 항목마다 해결/상황·액션까지 쓰므로 여유 있게 (한국어는 토큰을 많이 씀)
+      settings.reflection.maxTokens, // 항목마다 해결/상황·액션까지 쓰므로 여유 있게 (한국어는 토큰을 많이 씀)
     );
   }
 }

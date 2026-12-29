@@ -29,10 +29,9 @@ const RULES = {
     selector: 'VariableDeclarator[id.name=/PROMPT$/]',
     message: '프롬프트는 *.prompt.ts 파일로 옮긴다.',
   },
-  topLevelEnv: {
-    selector:
-      ":matches(Program, ExportNamedDeclaration) > VariableDeclaration MemberExpression[object.name='process'][property.name='env']:not(:function *)",
-    message: '파일 맨 위에서 process.env 를 읽으면 .env 가 로드되기 전이라 항상 기본값이 된다. 함수나 클래스 필드 안에서 읽는다.',
+  processEnv: {
+    selector: "MemberExpression[object.name='process'][property.name='env'], MemberExpression[object.name='process'][property.value='env']",
+    message: '설정은 src/config/settings.ts 에만 둔다. 거기에 한 줄 추가하고 settings.xxx 로 읽는다. 자식 프로세스에 환경 변수를 넘길 때는 childEnv().',
   },
   absolutePath: {
     selector: 'Literal[value=/^[A-Za-z]:[\\u005c\\u002f]/]',
@@ -51,6 +50,8 @@ const syntax = (except = []) => [
 const SDKS = [
   ['discord.js', 'infra/discord 나 core/channel 에서만 쓴다. 봇은 ctx.channel 로 말한다.'],
   ['@notionhq/client', 'infra/notion 의 NotionService 를 쓴다.'],
+  ['@nestjs/config', '설정은 src/config/settings.ts 하나로 읽는다.'],
+  ['dotenv', '.env 는 src/config/settings.ts 만 읽는다.'],
   ['ccxt', 'watchers/crypto 에서만 쓴다.'],
   ['@anthropic-ai/sdk', 'infra/llm 의 LlmService 를 쓴다.'],
 ];
@@ -86,6 +87,7 @@ export default tseslint.config(
 
   // ── 예외 목록. 한 줄마다 이유를 적는다 ──
   { files: ['src/core/time/day-boundary.ts'], rules: { 'no-restricted-syntax': syntax(['dayBoundary']) } },
+  { files: ['src/config/settings.ts'], rules: { 'no-restricted-syntax': syntax(['processEnv']) } }, // .env 를 읽는 유일한 곳
   { files: ['src/**/*.prompt.ts'], rules: { 'no-restricted-syntax': syntax(['prompt']) } },
   {
     files: [
@@ -97,6 +99,7 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': syntax(['json']) },
   },
   { files: ['src/infra/discord/**', 'src/core/channel/**'], rules: { [IMPORTS]: imports(['discord.js']) } },
+  { files: ['src/config/settings.ts'], rules: { [IMPORTS]: imports(['dotenv']) } },
   { files: ['src/infra/notion/**'], rules: { [IMPORTS]: imports(['@notionhq/client']) } },
   { files: ['src/infra/llm/**'], rules: { [IMPORTS]: imports(['@anthropic-ai/sdk']) } },
   { files: ['src/watchers/crypto/**'], rules: { [IMPORTS]: imports(['ccxt']) } },

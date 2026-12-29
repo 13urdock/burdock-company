@@ -17,6 +17,7 @@ import { getDay } from '../../core/time/day-boundary';
 import { loadTopicChannelIds } from '../../core/router/topic-channels';
 import { DiscordGateway } from './discord.gateway';
 import { pushChannelIdFor } from './topic-target';
+import { settings } from '../../config/settings';
 
 /** 스케줄로 실행될 때의 입력. 봇은 scheduled 를 보고 "알릴 게 없으면 조용히" 등을 정한다 */
 export interface ScheduleInput {
@@ -37,7 +38,7 @@ export class DiscordScheduler
   private readonly logger = new Logger('Scheduler');
   private readonly tasks: ScheduledTask[] = [];
   private readonly topicIds = loadTopicChannelIds();
-  private readonly timezone = process.env.SCHEDULE_TIMEZONE ?? 'Asia/Seoul';
+  private readonly timezone = settings.scheduler.timezone;
 
   constructor(
     private readonly registry: AgentRegistry,
@@ -46,7 +47,7 @@ export class DiscordScheduler
   ) {}
 
   onApplicationBootstrap() {
-    if (process.env.SCHEDULER_DISABLED === '1') {
+    if (settings.scheduler.disabled) {
       this.logger.log('스케줄러 꺼짐 (SCHEDULER_DISABLED=1)');
       return;
     }

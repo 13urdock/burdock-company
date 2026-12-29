@@ -6,6 +6,7 @@ import {
   Message,
   MessageCreateOptions,
 } from 'discord.js';
+import { settings } from '../../config/settings';
 
 export type ConfirmResult = 'yes' | 'no' | 'timeout';
 
@@ -35,7 +36,7 @@ function isMessage(x: Message | ButtonTarget): x is Message {
 export async function askYesNo(
   where: Message | ButtonTarget,
   text: string,
-  timeoutMs = 60_000,
+  timeoutMs = settings.discord.askTimeoutMs,
 ): Promise<ConfirmResult> {
   const target = isMessage(where) ? replyTarget(where) : where;
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -71,7 +72,7 @@ export async function askChoice(
   where: Message | ButtonTarget,
   text: string,
   options: string[],
-  timeoutMs = 60_000,
+  timeoutMs = settings.discord.askTimeoutMs,
 ): Promise<string | null> {
   const target = isMessage(where) ? replyTarget(where) : where;
   const buttons = options

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { JsonValidator, parseJsonLoose } from './json-parse';
+import { settings } from '../../config/settings';
 
 /** 여러 턴 대화용 메시지 한 칸 (Anthropic messages 배열 형식) */
 export interface LlmMessage {
@@ -15,9 +16,9 @@ export interface LlmMessage {
  */
 @Injectable()
 export class LlmService {
-  private client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  private client = new Anthropic({ apiKey: settings.llm.apiKey });
   // 모델은 .env 의 CLAUDE_MODEL 로 바꿀 수 있음.
-  private model = process.env.CLAUDE_MODEL ?? 'claude-sonnet-5';
+  private model = settings.llm.model;
 
   /** 지금 호출에 쓰는 모델 id (프롬프트에 자기 모델을 알려줄 때 사용) */
   get modelId(): string {
@@ -40,7 +41,7 @@ export class LlmService {
   async chat(
     system: string,
     messages: LlmMessage[],
-    maxTokens = 1500,
+    maxTokens: number,
   ): Promise<string> {
     const msg = await this.client.messages.create({
       model: this.model,
@@ -63,8 +64,8 @@ export class LlmService {
     system: string,
     user: string,
     tools: Anthropic.Messages.ToolUnion[],
-    maxTokens = 16000,
-    maxResumes = 5,
+    maxTokens: number,
+    maxResumes: number,
   ): Promise<{
     content: Anthropic.Messages.ContentBlock[];
     stopReason: string | null;

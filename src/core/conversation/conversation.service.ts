@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { LlmService } from '../../infra/llm/llm.service';
 import {
-  CONVERSATION_POLICY,
   clipTurn,
   isSessionExpired,
   selectForCompaction,
@@ -14,6 +13,7 @@ import {
   COMPACT_SYSTEM,
   compactUserPrompt,
 } from './conversation.prompt';
+import { settings } from '../../config/settings';
 
 /** LLM 에 보낼 대화 창(window): 요약 + 최근 원문 턴 */
 export interface ConversationWindow {
@@ -97,7 +97,7 @@ export class ConversationService {
     });
   }
 
-  /** LLM 에 보낼 창. 원문 턴은 최대 MAX_RAW_SENT 개 (압축이 밀려도 상한 보장) */
+  /** LLM 에 보낼 창. 원문 턴은 최대 maxRawSent 개 (압축이 밀려도 상한 보장) */
   async window(conversationId: number): Promise<ConversationWindow> {
     const conv = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: conversationId },
@@ -105,7 +105,7 @@ export class ConversationService {
     const recent = await this.prisma.conversationTurn.findMany({
       where: { conversationId, summarized: false },
       orderBy: { id: 'desc' },
-      take: CONVERSATION_POLICY.MAX_RAW_SENT,
+      take: settings.conversation.maxRawSent,
       select: { role: true, content: true, createdAt: true },
     });
     return {
@@ -135,7 +135,7 @@ export class ConversationService {
       await this.llm.complete(
         COMPACT_SYSTEM,
         compactUserPrompt(conv.summary, transcript(old)),
-        800,
+        settings.conversation.compactMaxTokens,
       )
     ).trim();
     if (!summary) throw new Error('압축 요약이 비어 있음');
@@ -176,7 +176,13 @@ export class ConversationService {
       });
       if (!turns.length && !summary) return null;
       const body = `${summary ? `요약:\n${summary}\n\n` : ''}대화:\n${transcript(turns)}`;
-      const line = (await this.llm.complete(CARRY_SYSTEM, body, 300)).trim();
+      const line = (
+        await this.llm.complete(
+          CARRY_SYSTEM,
+          body,
+          settings.conversation.carryMaxTokens,
+        )
+      ).trim();
       return line || null;
     } catch (e: any) {
       this.logger.warn(

@@ -5,6 +5,7 @@ import { buildRouterSystemPrompt } from './router.prompt';
 import { Classification } from './router.types';
 import { RouteTable, buildRoutes } from './route-table';
 import { TurnLike, transcript } from '../conversation/conversation.policy';
+import { settings } from '../../config/settings';
 
 /** 분류기 입력: 최근 대화(참고용) + 지금 메시지(분류 대상) */
 export function formatForClassifier(history: TurnLike[], text: string): string {
@@ -54,7 +55,7 @@ export class IntentClassifier {
       formatForClassifier(history, text),
       (v) => validateClassification(v, this.routes),
       1,
-      400,
+      settings.conversation.classifierMaxTokens,
     );
   }
 }

@@ -1,6 +1,7 @@
 import { Client } from 'discord.js';
 import { AskResult, Channel } from './channel.types';
 import { splitMessage } from './split-message';
+import { settings } from '../../config/settings';
 
 /** Discord 단방향 채널. 크론 등에서 정해진 채널로 push만 한다. 되묻기 불가. */
 export class DiscordPushChannel implements Channel {
@@ -8,7 +9,7 @@ export class DiscordPushChannel implements Channel {
 
   constructor(
     private readonly client: Client,
-    private readonly channelId: string = process.env.DISCORD_CHANNEL_ID ?? '',
+    private readonly channelId: string = settings.discord.defaultChannel ?? '',
   ) {}
 
   get id(): string {

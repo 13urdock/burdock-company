@@ -11,15 +11,13 @@ import { EntriesService } from '../../shared/entries/entries.service';
 import { AlertNotifier } from './alert-notifier';
 import { CapabilityGapService } from './capability-gap.service';
 import { ConversationService } from '../conversation/conversation.service';
-import {
-  CONVERSATION_POLICY,
-  TurnLike,
-} from '../conversation/conversation.policy';
+import { TurnLike } from '../conversation/conversation.policy';
 import { ChatInput } from '../../agents/chat/chat.agent';
 import { IntentClassifier } from './intent-classifier';
 import { agentTopic, describeCapabilities } from './route-table';
 import { Classification, TopicKey } from './router.types';
 import { describeTopicChannels, loadTopicChannelIds } from './topic-channels';
+import { settings } from '../../config/settings';
 
 /** 대화 기억을 비우는 명령 (라우터가 직접 처리) */
 export const RESET_COMMAND = '!새대화';
@@ -179,7 +177,7 @@ export class RouterService implements OnModuleInit {
     try {
       const conv = await this.conversations.current(channelId);
       const w = await this.conversations.window(conv.id);
-      const history = w.turns.slice(-CONVERSATION_POLICY.CLASSIFIER_TURNS);
+      const history = w.turns.slice(-settings.conversation.classifierTurns);
       const turn = await this.conversations.addTurn(conv.id, 'user', text);
       return { conversationId: conv.id, userTurnId: turn?.id ?? null, history };
     } catch (e: any) {

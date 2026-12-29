@@ -1,3 +1,5 @@
+import { settings } from '../../config/settings';
+
 /**
  * "어제", "지난주", "12/1~12/7" 같은 말 → 날짜 범위. LLM 없이 규칙으로만 (순수 함수).
  *
@@ -15,10 +17,7 @@ export interface DateRange {
   label: string;
 }
 
-/** 한 번에 조회할 수 있는 최대 일수 (Notion 호출량·Discord 메시지 길이 보호) */
-export const MAX_RANGE_DAYS = 92;
-/** 인자 없이 조회하면 보여줄 기간 */
-export const DEFAULT_DAYS = 7;
+const { maxRangeDays, defaultDays } = settings.reflectionLookup;
 
 // --- 날짜 계산 (UTC) ---
 
@@ -216,9 +215,9 @@ export function hasNoDateHint(text: string): boolean {
 
 export function defaultRange(today: string): DateRange {
   return {
-    from: addDays(today, -(DEFAULT_DAYS - 1)),
+    from: addDays(today, -(defaultDays - 1)),
     to: today,
-    label: `최근 ${DEFAULT_DAYS}일`,
+    label: `최근 ${defaultDays}일`,
   };
 }
 
@@ -232,9 +231,9 @@ export function checkRange(
   if (r.from > today) return { error: `${r.from} 은 아직 안 온 날이야.` };
   const to = r.to > today ? today : r.to;
   const days = daysBetween(r.from, to) + 1;
-  if (days > MAX_RANGE_DAYS)
+  if (days > maxRangeDays)
     return {
-      error: `${days}일은 너무 길어. 한 번에 ${MAX_RANGE_DAYS}일까지만 볼 수 있어.`,
+      error: `${days}일은 너무 길어. 한 번에 ${maxRangeDays}일까지만 볼 수 있어.`,
     };
   return { range: { ...r, to } };
 }

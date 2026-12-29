@@ -17,9 +17,9 @@ import { ConversationService } from '../src/core/conversation/conversation.servi
 import { ChatAgent } from '../src/agents/chat/chat.agent';
 import { IntentClassifier } from '../src/core/router/intent-classifier';
 import { AgentRegistry } from '../src/core/agent/agent.registry';
-import { CONVERSATION_POLICY } from '../src/core/conversation/conversation.policy';
 import { getDay } from '../src/core/time/day-boundary';
 import type { Channel } from '../src/core/channel/channel.types';
+import { settings } from '../src/config/settings';
 
 const CHANNEL = 'script-test';
 const SCRIPT = [
@@ -64,7 +64,7 @@ async function main() {
     await conversations.addTurn(conv.id, 'user', text);
     const c = await classifier.classify(
       text,
-      w.turns.slice(-CONVERSATION_POLICY.CLASSIFIER_TURNS),
+      w.turns.slice(-settings.conversation.classifierTurns),
     );
     console.log(`  (분류: ${c.intent})`);
     if (c.intent !== 'chat') continue;

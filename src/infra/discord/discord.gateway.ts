@@ -13,6 +13,7 @@ import { DiscordInteractiveChannel } from '../../core/channel/discord-interactiv
 import { getDay } from '../../core/time/day-boundary';
 import { RouterService } from '../../core/router/router.service';
 import { ActiveConversationService } from '../../core/state/active-conversation.service';
+import { settings } from '../../config/settings';
 
 /**
  * Discord 클라이언트 연결 + 메시지 수신 → Registry 라우팅만 한다.
@@ -51,7 +52,7 @@ export class DiscordGateway implements OnModuleInit, OnModuleDestroy {
       );
     });
 
-    await this.client.login(process.env.DISCORD_BOT_TOKEN!);
+    await this.client.login(settings.discord.botToken!);
   }
 
   async onModuleDestroy() {

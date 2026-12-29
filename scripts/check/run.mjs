@@ -22,7 +22,7 @@ const bin = (p) => join(root, 'node_modules', p);
 
 const WATCHED = [
   'src', 'scripts', 'prisma', 'package.json', 'package-lock.json',
-  'tsconfig.json', 'tsconfig.build.json', 'eslint.guard.config.mjs',
+  'tsconfig.json', 'tsconfig.build.json', 'eslint.guard.config.mjs', '.env.example',
 ];
 
 /** 검사 대상 파일 전체의 지문. 한 글자라도 바뀌면 달라진다 */

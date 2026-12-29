@@ -1,3 +1,4 @@
+import { settings } from '../../config/settings';
 /**
  * 5AM 하루 경계. 날짜 로직은 전부 여기를 경유한다.
  * 새벽 0~4시대는 '전날'로 본다. (예: 11/30 03:00 → 11/29 의 하루)
@@ -11,7 +12,10 @@ export interface Day {
   dateString: string;
 }
 
-export function getDay(now: Date = new Date(), startHour = 5): Day {
+export function getDay(
+  now: Date = new Date(),
+  startHour = settings.dayStartHour,
+): Day {
   const start = new Date(now);
   if (now.getHours() < startHour) start.setDate(start.getDate() - 1);
   start.setHours(startHour, 0, 0, 0);

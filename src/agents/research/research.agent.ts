@@ -19,6 +19,7 @@ import {
   validateRestated,
 } from './research.prompt';
 import { Source, extractResearch } from './research.sources';
+import { settings } from '../../config/settings';
 
 /** 스킬 선언: 이 route 가 등록되면 라우터의 research "접수 카드" 를 대신한다 */
 export const RESEARCH_ROUTE: AgentRoute = {
@@ -27,9 +28,6 @@ export const RESEARCH_ROUTE: AgentRoute = {
   capability:
     '웹 검색으로 조사해서 요약 (출처 URL 전부 포함) 을 #리서치 에 올리고 Notion 리서치 DB 에 저장. 조사·비교·최신 정보 확인 요청.',
 };
-
-/** 한 번 리서치에서 검색 최대 횟수 (비용 상한) */
-const MAX_SEARCHES = 8;
 
 export interface ResearchOutput extends Restated {
   question: string;
@@ -78,7 +76,7 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
         question,
         validateRestated,
         1,
-        800,
+        settings.research.restateMaxTokens,
       );
     } catch (e: any) {
       ctx.log(`요청 정리 실패 → 원문으로 진행: ${e?.message ?? e}`);
@@ -104,9 +102,11 @@ export class ResearchAgent implements Agent<CommandInput, ResearchOutput> {
         {
           type: 'web_search_20260318',
           name: 'web_search',
-          max_uses: MAX_SEARCHES,
+          max_uses: settings.research.maxSearches,
         },
       ],
+      settings.research.maxTokens,
+      settings.research.maxResumes,
     );
     if (res.stopReason === 'refusal')
       throw new Error('모델이 이 요청을 거절함 (stop_reason=refusal)');

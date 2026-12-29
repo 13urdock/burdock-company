@@ -19,6 +19,7 @@ import {
   diffItems,
   validateEditedItem,
 } from './reflection-edit.prompt';
+import { settings } from '../../config/settings';
 
 export const REFLECTION_EDIT_ROUTE: AgentRoute = {
   intent: 'reflection-edit',
@@ -31,9 +32,6 @@ const USAGE = [
   '어느 날 회고를 고칠지 알려줘:',
   '`!회고 @수정` (최근 7일에서 고르기) · `!회고 @수정 어제` · `!회고 @수정 12/1 2번`',
 ].join('\n');
-
-const INSTRUCTION_TIMEOUT_MS = 300_000;
-const CONFIRM_TIMEOUT_MS = 300_000;
 
 /**
  * 회고 수정 스킬. 고르기 → 지금 내용 → "어떻게 고칠까?" → LLM 이 항목 전체를 다시 씀
@@ -86,7 +84,7 @@ export class ReflectionEditAgent implements Agent<
         question:
           `${describePage(page)}\n${formatItem(before)}\n\n` +
           '어떻게 고칠까? 한 메시지로 써줘. (예: "분류를 문제로", "액션에 매일 10분 복습 추가", "제목을 짧게")',
-        timeoutMs: INSTRUCTION_TIMEOUT_MS,
+        timeoutMs: settings.reflectionEdit.instructionTimeoutMs,
       })
       .finally(() => this.active.end(ctx.userId, ctx.channel.id, this.id));
     if (ask.status === 'unsupported') {
@@ -114,7 +112,7 @@ export class ReflectionEditAgent implements Agent<
         buildEditUserMessage(before, instruction),
         validateEditedItem,
         1,
-        1500,
+        settings.reflectionEdit.maxTokens,
       );
     } catch (e: any) {
       const error = e?.message ?? String(e);
@@ -137,7 +135,7 @@ export class ReflectionEditAgent implements Agent<
     const a = await ctx.channel.ask({
       type: 'yesno',
       question: `이렇게 바꿀까?\n\n${changes.join('\n\n')}`,
-      timeoutMs: CONFIRM_TIMEOUT_MS,
+      timeoutMs: settings.reflectionEdit.confirmTimeoutMs,
     });
     if (a.status !== 'answered') {
       await ctx.channel.send('시간이 지나서 그만둘게. 아무것도 안 바꿨어.');

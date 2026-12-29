@@ -28,6 +28,7 @@ import {
   readReport,
   summarizeBranch,
 } from './worktree';
+import { settings } from '../../config/settings';
 
 export const CODING_ROUTE: AgentRoute = {
   intent: 'code',
@@ -39,8 +40,6 @@ export const CODING_ROUTE: AgentRoute = {
 const APPROVE = '승인';
 const REVISE = '명세 고치기';
 const CANCEL = '취소';
-const APPROVE_TIMEOUT_MS = 30 * 60_000;
-const MAX_REVISIONS = 2;
 
 export interface CodingOutput {
   request: string;
@@ -75,8 +74,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
 
   /** 진행 중인 작업 (프로세스 메모리. 봇 재시작하면 풀린다) */
   private running: string | null = null;
-  private readonly timeoutMs =
-    Number(process.env.CODING_TIMEOUT_MIN ?? 30) * 60_000;
+  private readonly timeoutMs = settings.coding.timeoutMs;
 
   constructor(
     private readonly llm: LlmService,
@@ -113,16 +111,18 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
         buildSpecUserMessage(request, files, feedback),
         validateSpec,
         1,
-        2000,
+        settings.coding.specMaxTokens,
       ); // 실패하면 throw → Runner 가 알림 (아무것도 안 만든 상태)
 
       const options =
-        round < MAX_REVISIONS ? [APPROVE, REVISE, CANCEL] : [APPROVE, CANCEL];
+        round < settings.coding.maxRevisions
+          ? [APPROVE, REVISE, CANCEL]
+          : [APPROVE, CANCEL];
       const a = await ctx.channel.ask({
         type: 'choice',
         question: `${formatSpec(spec)}\n\n이대로 PC 에서 구현할까? (새 브랜치에서 작업, main 은 안 건드려)`,
         options,
-        timeoutMs: APPROVE_TIMEOUT_MS,
+        timeoutMs: settings.coding.approveTimeoutMs,
       });
       if (a.status !== 'answered') {
         await ctx.channel.send(
@@ -151,7 +151,7 @@ export class CodingAgent implements Agent<CommandInput, CodingOutput> {
         .ask({
           type: 'text',
           question: '어떻게 고칠까? 한 메시지로 써줘.',
-          timeoutMs: 10 * 60_000,
+          timeoutMs: settings.coding.reviseTimeoutMs,
         })
         .finally(() => this.active.end(ctx.userId, ctx.channel.id, this.id));
       if (fb.status !== 'answered') {

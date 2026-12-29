@@ -4,6 +4,7 @@ import { ConversationService } from '../../core/conversation/conversation.servic
 import { toApiMessages } from '../../core/conversation/conversation.policy';
 import { LlmMessage, LlmService } from '../../infra/llm/llm.service';
 import { buildChatSystemPrompt } from './chat.prompt';
+import { settings } from '../../config/settings';
 
 export interface ChatInput {
   /** 대화 세션 id. null = 대화 기억을 못 불러옴 → 이번 메시지 하나로만 답한다 */
@@ -62,7 +63,13 @@ export class ChatAgent implements Agent<ChatInput, ChatOutput> {
       carried,
       summary,
     });
-    const reply = (await this.llm.chat(system, messages)).trim();
+    const reply = (
+      await this.llm.chat(
+        system,
+        messages,
+        settings.conversation.replyMaxTokens,
+      )
+    ).trim();
     if (!reply) throw new Error('LLM 이 빈 답변을 돌려줌');
 
     await ctx.channel.send(reply);

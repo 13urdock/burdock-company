@@ -2,6 +2,7 @@ import { Message } from 'discord.js';
 import { AskResult, AskSpec, Channel } from './channel.types';
 import { splitMessage } from './split-message';
 import { askChoice, askYesNo } from '../../infra/discord/confirm-buttons';
+import { settings } from '../../config/settings';
 
 /** Discord 대화형 채널. 사용자가 보낸 메시지에 답장하는 방식. */
 export class DiscordInteractiveChannel implements Channel {
@@ -20,7 +21,7 @@ export class DiscordInteractiveChannel implements Channel {
   }
 
   async ask(spec: AskSpec): Promise<AskResult> {
-    const timeoutMs = spec.timeoutMs ?? 60_000;
+    const timeoutMs = spec.timeoutMs ?? settings.discord.askTimeoutMs;
 
     switch (spec.type) {
       case 'yesno': {

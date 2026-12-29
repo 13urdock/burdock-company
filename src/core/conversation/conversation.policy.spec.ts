@@ -1,9 +1,9 @@
 import {
-  CONVERSATION_POLICY,
   isSessionExpired,
   selectForCompaction,
   toApiMessages,
 } from './conversation.policy';
+import { settings } from '../../config/settings';
 
 const at = (s: string) => new Date(s); // 로컬 시각 기준
 
@@ -34,13 +34,13 @@ describe('selectForCompaction', () => {
   const turns = (n: number) => Array.from({ length: n }, (_, i) => i);
   it('기준 미만이면 압축 안 함', () => {
     expect(
-      selectForCompaction(turns(CONVERSATION_POLICY.COMPACT_AT - 1)),
+      selectForCompaction(turns(settings.conversation.compactAt - 1)),
     ).toEqual([]);
   });
   it('기준 이상이면 최근 KEEP_RAW 개만 남기고 오래된 쪽을 고른다', () => {
-    const n = CONVERSATION_POLICY.COMPACT_AT;
+    const n = settings.conversation.compactAt;
     const picked = selectForCompaction(turns(n));
-    expect(picked).toEqual(turns(n - CONVERSATION_POLICY.KEEP_RAW));
+    expect(picked).toEqual(turns(n - settings.conversation.keepRaw));
   });
 });
 

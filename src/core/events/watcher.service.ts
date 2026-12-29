@@ -3,11 +3,9 @@ import { AgentStateService } from '../state/agent-state.service';
 import { EventBus } from './event-bus.service';
 import { Watcher, WatcherContext } from './event.types';
 import { backoffMs } from './event-filters';
+import { settings } from '../../config/settings';
 
 export const WATCHERS = Symbol('WATCHERS');
-
-const MAX_BACKOFF_MS = 60 * 60_000; // 실패가 이어져도 최소 1시간에 한 번은 다시 시도
-const ALERT_AFTER_FAILURES = 3;
 
 /**
  * 감시자 실행기. 감시자마다 타이머를 하나씩 돌린다.
@@ -30,7 +28,7 @@ export class WatcherService implements OnModuleDestroy {
   ) {}
 
   start() {
-    if (process.env.WATCHERS_DISABLED === '1') {
+    if (settings.watchers.disabled) {
       this.logger.log('감시자 꺼짐 (WATCHERS_DISABLED=1)');
       return;
     }
@@ -90,12 +88,12 @@ export class WatcherService implements OnModuleDestroy {
       const wait = backoffMs(
         w.intervalMs,
         n,
-        Math.max(MAX_BACKOFF_MS, w.intervalMs),
+        Math.max(settings.watchers.maxBackoffMs, w.intervalMs),
       );
       this.logger.error(
         `${w.id} 실패 ${n}회째: ${e?.message ?? e} → ${Math.round(wait / 1000)}초 뒤 재시도`,
       );
-      if (n === ALERT_AFTER_FAILURES) {
+      if (n === settings.watchers.alertAfterFailures) {
         await this.bus
           .publish({
             topic: 'system.watcher-failed',

@@ -20,6 +20,7 @@ import {
   ReflectionInput,
   ReflectionOutput,
 } from './reflection.types';
+import { settings } from '../../config/settings';
 
 type Result = AgentResult<ReflectionOutput>;
 
@@ -31,10 +32,6 @@ export const REFLECTION_ROUTE: AgentRoute = {
     '오늘(오전 5시 기준 하루) 쌓인 메모를 정리해 Notion 일간 회고에 저장. 오늘 것만 가능. 지난 날짜 회고 정리, 주간/월간 회고, 수정·삭제는 불가.',
 };
 
-/** 회고 확인 버튼 대기 시간 (F-2). 다른 봇은 채널 기본값 60초 그대로. */
-const REFLECTION_TIMEOUT_MS = 600_000;
-/** "다시 정리" 최대 횟수 (무한 반복 방지) */
-const MAX_REORGANIZE = 3;
 const SAVE = '저장';
 const REDO = '추가한 내용 반영해서 다시 정리';
 const CANCEL = '취소';
@@ -103,7 +100,7 @@ export class ReflectionAgent implements Agent<
       question: '정리할까?',
       onCancel: '오늘 안에 정리해줘.',
       onTimeout: '타임아웃. 다시 !회고 해줘.',
-      timeoutMs: REFLECTION_TIMEOUT_MS,
+      timeoutMs: settings.reflection.askTimeoutMs,
       save: () =>
         this.organize(ctx, entries, {
           previous: last?.result,
@@ -122,12 +119,12 @@ export class ReflectionAgent implements Agent<
 
     // 5~7) 정리 결과 미리보기 → [저장 / 다시 정리 / 취소]
     //      이 대기 중 사용자가 쓴 글은 Gateway 가 'reflection-chat' 으로 따로 저장한다 (F-3).
-    //      "다시 정리"는 새 메모 + 새 대화를 이전 정리 결과에 반영한다. 최대 MAX_REORGANIZE회.
+    //      "다시 정리"는 새 메모 + 새 대화를 이전 정리 결과에 반영한다. 최대 maxReorganize 회.
     const channelId = ctx.channel.id;
     this.conversations.begin(ctx.userId, channelId, this.id);
     try {
       for (let round = 0; ; round++) {
-        const canRedo = round < MAX_REORGANIZE;
+        const canRedo = round < settings.reflection.maxReorganize;
         await ctx.channel.send(
           this.formatOrganized(organized, canRedo, appliedNow),
         );
@@ -136,7 +133,7 @@ export class ReflectionAgent implements Agent<
           type: 'choice',
           question: '이대로 Notion 일간 DB에 저장할까?',
           options: canRedo ? [SAVE, REDO, CANCEL] : [SAVE, CANCEL],
-          timeoutMs: REFLECTION_TIMEOUT_MS,
+          timeoutMs: settings.reflection.askTimeoutMs,
         });
 
         if (a.status !== 'answered') {
@@ -157,7 +154,7 @@ export class ReflectionAgent implements Agent<
         entries = await this.entries.findToday('reflection', ctx.day);
         chat = await this.newChat(ctx, appliedChatIds);
         ctx.log(
-          `다시 정리 ${round + 1}/${MAX_REORGANIZE} (메모 ${entries.length}개, 대화 ${chat.length}개)`,
+          `다시 정리 ${round + 1}/${settings.reflection.maxReorganize} (메모 ${entries.length}개, 대화 ${chat.length}개)`,
         );
         const nextApplied = [...appliedChatIds, ...chat.map((c) => c.id)];
         const again = await this.organize(ctx, entries, {

@@ -43,24 +43,17 @@ export function selectChanges(
     }));
 }
 
-/** 감시할 DB 목록: NOTION_WATCH(쉼표로 .env 키 이름들) 또는 값이 있는 NOTION_DB_* 전부 */
+/** 감시할 DB 목록: only(.env 키 이름들)가 있으면 그것만, 없으면 databases 전부 */
 export function watchTargets(
-  env: NodeJS.ProcessEnv,
+  databases: Record<string, string>,
+  only: string[] = [],
 ): { label: string; envVar: string; databaseId: string }[] {
-  const keys = (env.NOTION_WATCH ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const names = keys.length
-    ? keys
-    : Object.keys(env)
-        .filter((k) => k.startsWith('NOTION_DB_'))
-        .sort();
+  const names = only.length ? only : Object.keys(databases);
   return names
-    .filter((k) => env[k]?.trim())
+    .filter((k) => databases[k])
     .map((k) => ({
       envVar: k,
       label: k.replace(/^NOTION_DB_/, ''),
-      databaseId: env[k]!.trim(),
+      databaseId: databases[k],
     }));
 }

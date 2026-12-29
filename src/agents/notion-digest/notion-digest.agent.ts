@@ -13,8 +13,7 @@ import { NotionService } from '../../infra/notion/notion.service';
 import { NOTION_TOPIC } from '../../watchers/notion/notion-changes.watcher';
 import type { NotionChange } from '../../watchers/notion/notion-changes';
 import { clip, lineDiff } from './line-diff';
-
-const SNAPSHOT_MAX_LINES = 400;
+import { settings } from '../../config/settings';
 
 const SYSTEM = `너는 Annie 의 비서다. Notion 페이지 변화를 한국어 반말로 2~4줄 요약한다.
 - 새 페이지면 무슨 내용인지, 수정이면 무엇이 바뀌었는지(추가·삭제 줄 기준)
@@ -48,7 +47,7 @@ export class NotionDigestAgent implements Agent<EventInput<NotionChange>> {
       this.id,
       'system',
       snapKey,
-      lines.slice(0, SNAPSHOT_MAX_LINES),
+      lines.slice(0, settings.notionWatch.snapshotMaxLines),
     );
 
     const diff = before ? lineDiff(before, lines) : null;
@@ -62,7 +61,13 @@ export class NotionDigestAgent implements Agent<EventInput<NotionChange>> {
 
     let summary = '';
     try {
-      summary = (await this.llm.complete(SYSTEM, material, 500)).trim();
+      summary = (
+        await this.llm.complete(
+          SYSTEM,
+          material,
+          settings.notionWatch.summaryMaxTokens,
+        )
+      ).trim();
     } catch (e: any) {
       ctx.log(`요약 실패, 원문 줄로 대신함: ${e?.message ?? e}`);
       summary = diff

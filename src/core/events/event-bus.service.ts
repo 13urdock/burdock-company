@@ -2,13 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AgentStateService } from '../state/agent-state.service';
 import { AgentEvent } from './event.types';
 import { DedupeWindow, TopicRateLimiter } from './event-filters';
+import { settings } from '../../config/settings';
 
 export type EventListener = (
   event: AgentEvent,
   droppedBefore: number,
 ) => Promise<void> | void;
 
-const RATE_WINDOW_MS = 3600_000; // 1시간
 const STATE_ID = 'event-bus';
 const STATE_USER = 'system';
 const STATE_KEY = 'dedupe';
@@ -21,12 +21,10 @@ const STATE_KEY = 'dedupe';
 @Injectable()
 export class EventBus {
   private readonly logger = new Logger('EventBus');
-  private readonly dedupe = new DedupeWindow(
-    Number(process.env.EVENT_DEDUPE_HOURS ?? 24) * 3600_000,
-  );
+  private readonly dedupe = new DedupeWindow(settings.events.dedupeMs);
   private readonly limiter = new TopicRateLimiter(
-    Number(process.env.EVENT_RATE_LIMIT ?? 6), // topic 당
-    RATE_WINDOW_MS,
+    settings.events.rateLimit, // topic 당
+    settings.events.rateWindowMs,
   );
   private readonly listeners: EventListener[] = [];
   private restored: Promise<void> | null = null;

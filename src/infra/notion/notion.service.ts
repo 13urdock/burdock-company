@@ -13,11 +13,9 @@ import {
   parseDailyPage,
   parseItemBlocks,
 } from './notion.map';
+import { settings } from '../../config/settings';
 
 export type { DailyReflectionPage, DailyPageSummary } from './notion.map';
-
-/** 조회 한 번에 가져올 페이지 상한 (무한 페이지네이션 방지) */
-const MAX_QUERY_PAGES = 500;
 
 /**
  * Notion I/O 만 담당. DB 별 property 매핑·블록 모양은 notion.map.ts 에 있다.
@@ -27,7 +25,7 @@ const MAX_QUERY_PAGES = 500;
  */
 @Injectable()
 export class NotionService {
-  private notion = new Client({ auth: process.env.NOTION_REFLECTION_TOKEN });
+  private notion = new Client({ auth: settings.notion.token });
   private dataSourceIds = new Map<string, string>();
   private botId: string | undefined;
 
@@ -87,7 +85,7 @@ export class NotionService {
         if (r?.object === 'page' && 'properties' in r)
           pages.push(parseDailyPage(r));
       cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
-    } while (cursor && pages.length < MAX_QUERY_PAGES);
+    } while (cursor && pages.length < settings.notion.maxQueryPages);
     return pages;
   }
 
@@ -167,7 +165,7 @@ export class NotionService {
 
   private async dataSourceOf(dbKey: NotionDbKey): Promise<string> {
     const envVar = NOTION_DBS[dbKey].envVar;
-    const databaseId = process.env[envVar];
+    const databaseId = settings.notion.db[dbKey];
     if (!databaseId) throw new Error(`${envVar} 가 설정되지 않음`);
     return this.dataSourceOfDatabase(databaseId, envVar);
   }

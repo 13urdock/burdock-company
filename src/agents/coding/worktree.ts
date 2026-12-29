@@ -7,6 +7,7 @@ import {
   symlinkSync,
 } from 'fs';
 import { join, resolve } from 'path';
+import { settings } from '../../config/settings';
 
 /**
  * 코딩 작업용 git worktree. 작업마다 새 브랜치 + 별도 폴더 → main 작업 폴더(봇이 도는 곳)는 안 건드린다.
@@ -64,7 +65,7 @@ export async function createWorktree(
   slug: string,
   date: string,
 ): Promise<Worktree> {
-  const base = process.env.CODING_BASE_BRANCH ?? 'main';
+  const base = settings.coding.baseBranch;
   const branch = await freeBranch(repo, branchName(slug, date));
   const path = resolve(
     repo,

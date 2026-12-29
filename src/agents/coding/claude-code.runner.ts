@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import { settings, childEnv } from '../../config/settings';
 
 /**
  * 헤드리스 Claude Code 실행기. `claude -p` 를 자식 프로세스로 띄우고 JSON 결과를 받는다.
@@ -54,7 +55,7 @@ export async function runClaudeCode(opts: {
   bin?: string;
   onSpawn?: (pid: number | undefined) => void;
 }): Promise<ClaudeRunResult> {
-  const bin = opts.bin ?? process.env.CLAUDE_CODE_BIN ?? 'claude';
+  const bin = opts.bin ?? settings.coding.claudeBin;
   const win = process.platform === 'win32';
   const args = [
     '-p',
@@ -75,7 +76,7 @@ export async function runClaudeCode(opts: {
         cwd: opts.cwd,
         shell: win,
         windowsHide: true,
-        env: { ...process.env, CLAUDE_CODE_HEADLESS_BOT: '1' },
+        env: childEnv({ CLAUDE_CODE_HEADLESS_BOT: '1' }),
       },
     );
     opts.onSpawn?.(child.pid);

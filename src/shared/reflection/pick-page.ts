@@ -11,11 +11,11 @@ import {
   parseDateRange,
   shortLabel,
 } from './date-range';
+import { settings } from '../../config/settings';
 
 /** 한 번에 고를 수 있는 최대 항목 수 (Discord 버튼 25개 - 취소 1개) */
 export const MAX_PICK = 24;
 const CANCEL = '취소';
-const PICK_TIMEOUT_MS = 120_000;
 
 export type PickResult =
   | { ok: true; page: DailyPageSummary }
@@ -84,7 +84,7 @@ export async function pickDailyPage(
     type: 'choice',
     question: `${verb}할 회고를 골라줘 (${range.label}):\n${list(pages)}`,
     options: [...labels, CANCEL],
-    timeoutMs: PICK_TIMEOUT_MS,
+    timeoutMs: settings.reflectionPick.timeoutMs,
   });
   if (a.status === 'unsupported') {
     await ctx.channel.send(

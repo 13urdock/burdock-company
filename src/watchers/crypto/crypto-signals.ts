@@ -1,3 +1,5 @@
+import { settings } from '../../config/settings';
+
 /**
  * 코인 신호 판정 (순수 함수). 네트워크·DB 없이 숫자만 받아서 "알릴 변화" 를 고른다.
  * 분석·학습용 알림만 만든다. 주문·매매 코드는 이 프로젝트에 두지 않는다.
@@ -31,10 +33,7 @@ export interface SignalOptions {
 }
 
 export const DEFAULT_SIGNAL_OPTIONS: SignalOptions = {
-  rsiPeriod: 14,
-  overbought: 70,
-  oversold: 30,
-  movePct: 5,
+  ...settings.crypto.signal,
   candlesPerDay: 24,
 };
 

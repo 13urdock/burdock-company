@@ -6,6 +6,7 @@ import {
   askYesNo,
   ButtonTarget,
 } from '../../infra/discord/confirm-buttons';
+import { settings } from '../../config/settings';
 
 /**
  * 라우터용 대화형 채널. #메인 에서 받은 요청을 주제 채널(#회고 등)에서 진행한다.
@@ -41,7 +42,7 @@ export class DiscordTopicChannel implements Channel {
   }
 
   async ask(spec: AskSpec): Promise<AskResult> {
-    const timeoutMs = spec.timeoutMs ?? 60_000;
+    const timeoutMs = spec.timeoutMs ?? settings.discord.askTimeoutMs;
     const target: ButtonTarget = {
       post: (p) => this.post(p),
       userId: this.userId,

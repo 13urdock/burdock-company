@@ -11,7 +11,7 @@ export const BUILTIN_INTENTS = [
 ] as const;
 export type Intent = string;
 
-/** 결과가 올라가는 주제 채널. 실제 ID 는 .env (topic-channels.ts). */
+/** 결과가 올라가는 주제 채널. 실제 ID 는 settings.discord.channels. */
 export const TOPICS = [
   'main',
   'reflection',

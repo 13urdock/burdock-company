@@ -24,6 +24,7 @@ import {
   formatSources,
   isEmpty,
 } from './learning.material';
+import { settings } from '../../config/settings';
 
 export const LEARNING_ROUTE: AgentRoute = {
   intent: 'learning',
@@ -48,7 +49,7 @@ export class LearningAgent implements Agent<
     // 매일 밤 #학습 자동 설명. 시간은 .env LEARNING_CRON 으로 바꿀 수 있음 (기본 23:30, Asia/Seoul)
     {
       kind: 'schedule',
-      cron: process.env.LEARNING_CRON ?? '30 23 * * *',
+      cron: settings.learning.cron,
       label: 'nightly',
     },
   ];
@@ -131,7 +132,7 @@ export class LearningAgent implements Agent<
     const text = await this.llm.complete(
       buildLearningSystemPrompt(date),
       formatMaterial(material, gitLog),
-      8000,
+      settings.learning.maxTokens,
     );
     if (!text.trim()) throw new Error('LLM 이 빈 설명을 돌려줌');
 

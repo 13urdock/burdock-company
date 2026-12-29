@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Client } from 'discord.js';
 import { loadTopicChannelIds } from './topic-channels';
-
-/** 같은 내용은 이 시간 안에 다시 보내지 않는다 (스팸 필터, 하네스 규약 10) */
-const DEDUPE_MS = 10 * 60_000;
+import { settings } from '../../config/settings';
 
 /** #알림 채널로 오류·경고를 보낸다. 채널이 없거나 전송 실패해도 throw 하지 않는다. */
 @Injectable()
@@ -15,7 +13,7 @@ export class AlertNotifier {
   async notify(client: Client, text: string): Promise<void> {
     const now = Date.now();
     const last = this.lastSent.get(text);
-    if (last && now - last < DEDUPE_MS) {
+    if (last && now - last < settings.discord.alertDedupeMs) {
       this.logger.debug(`중복 알림 생략: ${text.slice(0, 60)}`);
       return;
     }

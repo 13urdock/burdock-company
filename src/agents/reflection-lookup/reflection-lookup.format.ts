@@ -3,11 +3,9 @@ import {
   DailyPageSummary,
 } from '../../infra/notion/notion.map';
 import { DateRange, shortLabel } from '../../shared/reflection/date-range';
+import { settings } from '../../config/settings';
 
-/** 본문까지 보여줄 최대 항목 수. 넘으면 제목만 (Notion 호출 수·메시지 길이 보호) */
-export const DETAIL_LIMIT = 8;
-/** 항목 1개 본문 최대 글자 수 */
-const BODY_CHARS = 400;
+const { detailLimit, bodyChars } = settings.reflectionLookup;
 
 export interface LookupView {
   range: DateRange;
@@ -53,15 +51,15 @@ export function formatLookup(v: LookupView): string {
         else if (body && body.length) {
           const text = body.join(' / ');
           out.push(
-            `   ${text.length > BODY_CHARS ? text.slice(0, BODY_CHARS) + '…' : text}`,
+            `   ${text.length > bodyChars ? text.slice(0, bodyChars) + '…' : text}`,
           );
         }
       }
     }
-    if (pages.length > DETAIL_LIMIT)
+    if (pages.length > detailLimit)
       out.push(
         '',
-        `_항목이 ${DETAIL_LIMIT}개보다 많아서 제목만 보여줬어. 하루를 지정하면 본문까지 보여줄게._`,
+        `_항목이 ${detailLimit}개보다 많아서 제목만 보여줬어. 하루를 지정하면 본문까지 보여줄게._`,
       );
   }
 

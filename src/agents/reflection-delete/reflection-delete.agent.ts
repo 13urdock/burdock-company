@@ -10,6 +10,7 @@ import {
 } from '../../core/agent/agent.types';
 import { NotionService } from '../../infra/notion/notion.service';
 import { describePage, pickDailyPage } from '../../shared/reflection/pick-page';
+import { settings } from '../../config/settings';
 
 export const REFLECTION_DELETE_ROUTE: AgentRoute = {
   intent: 'reflection-delete',
@@ -22,8 +23,6 @@ const USAGE = [
   '어느 날 회고를 지울지 알려줘:',
   '`!회고 @삭제` (최근 7일에서 고르기) · `!회고 @삭제 어제` · `!회고 @삭제 12/1 2번`',
 ].join('\n');
-
-const CONFIRM_TIMEOUT_MS = 120_000;
 
 /**
  * 회고 삭제 스킬. 고르기 → 내용 보여주기 → Yes/No → Notion 휴지통.
@@ -65,7 +64,7 @@ export class ReflectionDeleteAgent implements Agent<
         (lines
           ? lines.map((l) => `> ${l}`).join('\n')
           : '> (본문을 못 불러왔어)'),
-      timeoutMs: CONFIRM_TIMEOUT_MS,
+      timeoutMs: settings.reflectionDelete.confirmTimeoutMs,
     });
     if (a.status !== 'answered') {
       await ctx.channel.send('시간이 지나서 그만둘게. 아무것도 안 지웠어.');

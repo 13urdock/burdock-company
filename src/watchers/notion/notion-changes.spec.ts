@@ -54,20 +54,17 @@ describe('selectChanges', () => {
 });
 
 describe('watchTargets', () => {
-  it('NOTION_WATCH 가 있으면 그것만, 없으면 값 있는 NOTION_DB_* 전부', () => {
-    const env = {
-      NOTION_DB_DAILY: 'a',
-      NOTION_DB_RESEARCH_AI: 'b',
-      NOTION_DB_EMPTY: '',
-    } as any;
-    expect(watchTargets(env).map((t) => t.label)).toEqual([
+  const databases = { NOTION_DB_DAILY: 'a', NOTION_DB_RESEARCH_AI: 'b' };
+  it('고른 게 없으면 전부, 있으면 그것만', () => {
+    expect(watchTargets(databases).map((t) => t.label)).toEqual([
       'DAILY',
       'RESEARCH_AI',
     ]);
     expect(
-      watchTargets({ ...env, NOTION_WATCH: 'NOTION_DB_DAILY' }).map(
-        (t) => t.label,
-      ),
+      watchTargets(databases, ['NOTION_DB_DAILY']).map((t) => t.label),
     ).toEqual(['DAILY']);
+  });
+  it('값이 없는 키를 고르면 건너뛴다', () => {
+    expect(watchTargets(databases, ['NOTION_DB_NONE'])).toEqual([]);
   });
 });
