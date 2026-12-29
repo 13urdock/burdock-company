@@ -33,6 +33,18 @@ export class LlmService {
     return (await this.completeRaw(system, user, maxTokens)).text;
   }
 
+  /** complete 와 같지만 길이 한도에서 잘리면 throw. 끝이 없으면 못 쓰는 결과(HTML 등)에 쓴다 */
+  async completeWhole(
+    system: string,
+    user: string,
+    maxTokens: number,
+  ): Promise<string> {
+    const r = await this.completeRaw(system, user, maxTokens);
+    if (r.stopReason === 'max_tokens')
+      throw new Error(`응답이 max_tokens(${maxTokens})에서 잘림`);
+    return r.text;
+  }
+
   /**
    * 여러 턴 대화. complete() 는 user 메시지 1개만 보내지만,
    * 이건 지금까지의 대화 전체(messages 배열)를 보낸다. 모델은 이 배열만 보고 맥락을 안다.

@@ -16,6 +16,8 @@ import { CodingModule } from './coding/coding.module';
 import { CodingAgent } from './coding/coding.agent';
 import { LearningModule } from './learning/learning.module';
 import { LearningAgent } from './learning/learning.agent';
+import { BlogModule } from './blog/blog.module';
+import { BlogAgent } from './blog/blog.agent';
 import { CryptoAlertModule } from './crypto-alert/crypto-alert.module';
 import { CryptoAlertAgent } from './crypto-alert/crypto-alert.agent';
 import { NotionDigestModule } from './notion-digest/notion-digest.module';
@@ -40,6 +42,8 @@ export const AGENT_PLUGINS: {
   { module: ResearchModule, agent: ResearchAgent },
   { module: CodingModule, agent: CodingAgent },
   { module: LearningModule, agent: LearningAgent },
+  // #메인 에서 바로: !블로그
+  { module: BlogModule, agent: BlogAgent },
   // 이벤트 비서: 감시자(src/watchers)가 변화를 알리면 실행 (명령어 없음)
   { module: CryptoAlertModule, agent: CryptoAlertAgent },
   { module: NotionDigestModule, agent: NotionDigestAgent },

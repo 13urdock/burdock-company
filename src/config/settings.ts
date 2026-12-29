@@ -18,6 +18,41 @@ const SEC = 1000;
 const MIN = 60 * SEC;
 const HOUR = 60 * MIN;
 
+interface CompatibleProvider {
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
+}
+
+function compatibleProviders(
+  env: EnvReader,
+): Partial<Record<string, CompatibleProvider>> {
+  return {
+    openai: {
+      apiKey: env.secret('OPENAI_API_KEY', 'LLM_PROVIDERS 의 openai'),
+      baseUrl: env.text(
+        'OPENAI_BASE_URL',
+        'https://api.openai.com/v1',
+        'openai 주소',
+      ),
+      model: env.text('OPENAI_MODEL', 'gpt-4o-mini', 'openai 모델'),
+    },
+    gemini: {
+      apiKey: env.secret('GEMINI_API_KEY', 'LLM_PROVIDERS 의 gemini'),
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      model: env.text('GEMINI_MODEL', 'gemini-2.5-flash', 'gemini 모델'),
+    },
+    custom: {
+      apiKey: env.secret(
+        'CUSTOM_LLM_API_KEY',
+        'LLM_PROVIDERS 의 custom (OpenAI 호환 API 아무거나)',
+      ),
+      baseUrl: env.id('CUSTOM_LLM_BASE_URL', 'custom 주소'),
+      model: env.id('CUSTOM_LLM_MODEL', 'custom 모델'),
+    },
+  };
+}
+
 export function buildSettings(env: EnvReader) {
   const mainChannel = env.id(
     'DISCORD_CHANNEL_MAIN',
@@ -45,6 +80,15 @@ export function buildSettings(env: EnvReader) {
         'claude-sonnet-5',
         '모든 봇이 쓰는 Claude 모델',
       ),
+      /** 블로그만 쓴다. 회고·대화는 다른 회사로 보내지 않는다 (infra/llm/text-llm.service.ts) */
+      textProviders: env.list(
+        'LLM_PROVIDERS',
+        ['anthropic', 'openai', 'gemini', 'custom'],
+        '블로그용 LLM 시도 순서. 앞이 실패하면 다음으로. 키가 없는 곳은 건너뛴다',
+      ),
+      /** OpenAI 호환 API. 이름은 LLM_PROVIDERS 에 적는 이름 */
+      compatible: compatibleProviders(env),
+      compatibleTimeoutMs: 2 * MIN,
     },
 
     discord: {
@@ -134,6 +178,28 @@ export function buildSettings(env: EnvReader) {
     /** 수정·삭제에서 항목 고르기 버튼 대기 */
     reflectionPick: {
       timeoutMs: 2 * MIN,
+    },
+
+    /** !블로그 */
+    blog: {
+      naverId: env.id('NAVER_BLOG_ID', '네이버 블로그 아이디 — !블로그 저장'),
+      unsplashKey: env.secret(
+        'UNSPLASH_ACCESS_KEY',
+        '사진 검색 — !블로그 이미지',
+      ),
+      /** 무엇을 할지 고르는 버튼 */
+      askTimeoutMs: 5 * MIN,
+      /** 열린 창에서 직접 로그인하고 Yes 를 누를 때까지 */
+      loginTimeoutMs: 10 * MIN,
+      infographicMaxTokens: 8000,
+      imageRequestTimeoutMs: 30 * SEC,
+      /** 사진 한 장이 편집기에 올라갈 때까지 */
+      uploadTimeoutMs: 40 * SEC,
+      /** 글 사이 쉬는 시간. 너무 빠르면 네이버가 차단 페이지를 띄운다 */
+      pauseMs: 5 * SEC,
+      pauseJitterMs: 5 * SEC,
+      /** 네이버 차단 페이지가 뜨면 이만큼 쉬고 한 번 더 */
+      blockedRetryMs: 20 * SEC,
     },
 
     /** !리서치 */
@@ -286,22 +352,8 @@ export function buildSettings(env: EnvReader) {
 
 export type Settings = ReturnType<typeof buildSettings>;
 
-/** 봇이 아니라 scripts/ (블로그·점검 도구)가 직접 읽는 키. 이름과 설명만 여기 모은다 */
+/** 봇이 아니라 scripts/ (점검 도구)가 직접 읽는 키. 이름과 설명만 여기 모은다 */
 export const SCRIPT_KEYS: [key: string, about: string][] = [
-  ['NAVER_BLOG_ID', '네이버 블로그 아이디 — naver-write-post'],
-  ['UNSPLASH_ACCESS_KEY', '이미지 검색 — blog images'],
-  [
-    'LLM_PROVIDERS',
-    '블로그용 LLM 시도 순서 (기본 anthropic,openai,gemini,custom)',
-  ],
-  ['OPENAI_API_KEY', 'LLM_PROVIDERS 의 openai'],
-  ['OPENAI_BASE_URL', 'LLM_PROVIDERS 의 openai'],
-  ['OPENAI_MODEL', 'LLM_PROVIDERS 의 openai'],
-  ['GEMINI_API_KEY', 'LLM_PROVIDERS 의 gemini'],
-  ['GEMINI_MODEL', 'LLM_PROVIDERS 의 gemini'],
-  ['CUSTOM_LLM_BASE_URL', 'LLM_PROVIDERS 의 custom'],
-  ['CUSTOM_LLM_API_KEY', 'LLM_PROVIDERS 의 custom'],
-  ['CUSTOM_LLM_MODEL', 'LLM_PROVIDERS 의 custom'],
   ['WATCH_LOOKBACK_MIN', 'watch-once 가 되돌아볼 시간(분, 기본 60)'],
 ];
 

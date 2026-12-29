@@ -105,6 +105,13 @@ export default tseslint.config(
     ],
     rules: { 'no-restricted-syntax': syntax(['json']) },
   },
+  {
+    files: [
+      'src/infra/unsplash/unsplash.client.ts', // 공식 SDK(unsplash-js)를 더하지 않는다. 검색·다운로드 주소 두 개뿐
+      'src/infra/llm/text-llm.service.ts', // OpenAI 호환 REST. 회사마다 SDK 를 깔지 않는다
+    ],
+    rules: { 'no-restricted-syntax': syntax(['fetch']) },
+  },
   { files: ['src/infra/discord/**'], rules: { [IMPORTS]: imports(['discord.js']) } },
   { files: ['src/config/settings.ts'], rules: { [IMPORTS]: imports(['dotenv']) } },
   { files: ['src/infra/notion/**'], rules: { [IMPORTS]: imports(['@notionhq/client']) } },

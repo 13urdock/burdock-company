@@ -22,19 +22,18 @@ and is marked as planned, not shipped.
 | **Agent harness** | Bots implement one `Agent` interface, declare their own triggers, and are dispatched by a registry and runner. Every run returns an `AgentResult` that is logged to `AgentRun`. | `src/core/agent`, `src/core/runlog` |
 | **Channel router** | Free-text messages in the main channel are classified by intent (reflection / memo / chat / code / research) and routed to a bot, saved as a memo, answered directly, or filed as a "capability gap" card when no bot can handle them yet. | `src/core/router` |
 
-### Blog drafting pipeline (standalone scripts)
+### Blog bot
 
-Separate from the Discord bots, `scripts/` holds a working pipeline for a personal economics blog on Naver:
+`!블로그` in the main channel turns local drafts into Naver blog drafts. Publishing stays manual.
 
 - Each post is a folder with a `post.md` (title, body with light inline markup, hashtags, image slots).
-- `blog images` builds a 1080×1080 thumbnail and body images, either from Unsplash or by rendering
-  an LLM-written HTML infographic to PNG with Playwright. LLM providers are tried in order with fallback.
-- `blog post` drives the Naver blog editor with Playwright, applies formatting, saves each post as a
-  **draft** (publishing stays manual), and reports the result to Discord.
+- Images: a 1080×1080 thumbnail and body images, either from Unsplash or by rendering an LLM-written
+  HTML infographic to PNG with Playwright. LLM providers are tried in order with fallback.
+- Drafts: Playwright drives the Naver editor, then checks the result (full title, uploaded images, every
+  line, draft count) and reports anything that needs a manual look.
 
-Entry point: `bin/blog.cmd` (`images` / `post` / `all` / `login`). Design notes and selector lessons:
-`docs/NAVER_BLOG_AUTOMATION.md`. The plan is to fold this into the agent harness as composable blocks
-(`docs/COMPOSITION_DESIGN.md`).
+`bin/blog.cmd` runs the same bot from a terminal. Design notes and selector lessons:
+`docs/NAVER_BLOG_AUTOMATION.md`.
 
 ### Design rules the harness enforces
 
@@ -82,7 +81,7 @@ docs/        design notes (Korean)
 - **LLM**: Anthropic SDK (`@anthropic-ai/sdk`)
 - **Storage**: Prisma 7 + SQLite (better-sqlite3), Notion API (`@notionhq/client`)
 - **Scheduling**: `@nestjs/schedule`
-- **Browser automation**: Playwright (blog scripts)
+- **Browser automation**: Playwright (blog bot)
 
 ---
 

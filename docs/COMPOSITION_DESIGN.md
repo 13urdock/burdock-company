@@ -157,7 +157,7 @@ src/
   3. 글쓰기 형식: 원문 통번역은 저작권 문제 소지 → "요약 + 출처 링크 + Annie 코멘트 자리" 형식 권장. 프롬프트 작성 시 확정
 
 ### 6-3. 경제공부 블로그 레시피
-`studyNotes → toPost → naverDraft`. `NAVER_BLOG_AUTOMATION.md` §5의 "공부 정리 → 포스트 변환기"와 같은 작업.
+`studyNotes → toPost → naverDraft`. `NAVER_BLOG_AUTOMATION.md` §4의 "공부 정리 → 포스트 변환기"와 같은 작업.
 
 ---
 
@@ -192,6 +192,6 @@ interface CollectedArticle {
 | 1 | zod 설치 + `Block` 타입 + `RecipeBuilder` | `npm run build` 통과 |
 | 2 | Notion 날짜 조회 소스 블록 + 일상 블로그 레시피 | `!일상블로그` → 오늘 회고가 Discord에 표시 |
 | 3 | 기사 수집 소스 블록 (standalone 먼저) | 스크립트 단독으로 CollectedArticle[] 출력 |
-| 4 | 차 블로그 레시피 | 번호 고르기 → 글 생성 → `src/blog/.../post.md` 생성, 기존 파서(`scripts/blog/post-md.ts`)로 에러 없이 파싱됨 |
+| 4 | 차 블로그 레시피 | 번호 고르기 → 글 생성 → `src/blog/.../post.md` 생성, 기존 파서(`src/shared/blog/post-md.ts`)로 에러 없이 파싱됨 |
 | 5 | `naver-write-post` → `sink.naver-draft` 블록 + 경제공부 레시피 | 블록 코드 수정 없이 레시피 파일만 추가로 동작 |
 | 6 | ToolLoop + read 블록 2~3개 | 상한·예산에서 멈추는지부터 확인 |

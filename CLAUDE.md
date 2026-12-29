@@ -12,7 +12,7 @@ Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current
 | `docs/PROJECT_INSTRUCTIONS_v3.md` | 하네스 규약 10개, 봇 카탈로그(6유형), 대화 방식 — 새 봇·설계 작업 전 |
 | `docs/AGENT_HARNESS_DESIGN.md` | Agent/Registry/Runner/Channel 설계, 유형별 대표 봇, 폴더 구조 |
 | `docs/COMPOSITION_DESIGN.md` | 12월 이후: 블록 + 레시피 + 툴루프 조합 구조, 블로그 레시피, 기사 수집 규칙 |
-| `docs/NAVER_BLOG_AUTOMATION.md` | 네이버 블로그 스크립트(`scripts/`) 수정 시. 셀렉터·삽질 교훈 |
+| `docs/NAVER_BLOG_AUTOMATION.md` | 네이버 블로그 봇(`!블로그`) 수정 시. 셀렉터·삽질 교훈 |
 | **`docs/FIXES.md`** | **고쳐야 할 오류·변경 요청 목록. 작업 시작 시 확인** |
 | `docs/LEARNING_BOT.md` | Discord `#학습` 채널 학습봇 설계 (세션 → Notion 학습 DB) |
 | `docs/STUDY_CONTENT.md` | 학습 기록(`NOTION_DB_STUDY`)의 플랫폼 태그로 블로그·인스타 등 콘텐츠 초안 만들기 |
@@ -54,7 +54,7 @@ Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current
 - **배선까지가 한 단위.** 새 파일 → `@Module` provider 등록 → 부모 모듈 import → 실행 경로 확인.
   파일만 만들고 끝내면 죽은 코드가 된다 (과거 `reflection.agent.ts`에서 실제 발생).
 - 코드를 바꾸면 **실행·검증 방법**(명령어, 기대 로그)까지 함께 제시한다.
-- 동작 중인 모듈(entries, discord, reflection, notion, 블로그 스크립트)을 건드리면 영향 범위를 명시한다.
+- 동작 중인 모듈(entries, discord, reflection, notion, 블로그 봇)을 건드리면 영향 범위를 명시한다.
 - 아키텍처 결정이 걸리면 코드 전에 결정 지점을 짚되, "지금은 A, B로 바꿀 신호는 X" 형태로 진행을 막지 않는다.
 - 커밋 메시지는 영어로 쓴다.
 - 코어(`core`, `agents`, `watchers`, `shared`)는 화면을 모른다. Discord 코드는 `infra/discord` 에만 (`docs/CURRENT_DESIGN.md` "코어와 화면").
@@ -77,9 +77,9 @@ Annie는 Claude Code로 먼저 구현하고, **"내가 원한 기능이 어떻�
 
 - 지금 구조와 계획에서 달라진 점: `docs/CURRENT_DESIGN.md`
 - 아직 `main` 에 없는 브랜치 (오른쪽이 왼쪽을 포함):
-  `feat/skill-registry-reflection-lookup` → `feat/deterministic-check` → `refactor/cleanup` → `refactor/io-boundary`
+  `feat/skill-registry-reflection-lookup` → `feat/deterministic-check` → `refactor/cleanup` → `refactor/io-boundary` → `feat/blog-agent`
 - Discord 에서 동작을 확인한 것: `!회고` 정리·저장, #메인 라우터와 이어지는 대화. 그 뒤에 만든 봇·감시자는 확인 전
-- 블로그 자동화: `bin/blog.cmd` (`images` / `post` / `all` / `login`), 글은 `src/blog/<날짜-슬러그>/post.md`
+- 블로그: #메인 `!블로그`, 터미널 `bin/blog.cmd` 는 같은 봇. 원고 `src/blog/<날짜-슬러그>/post.md`, 저장한 글은 `src/blog/_done/`. 진짜 네이버에서는 개편 뒤 확인 전
 - 다음 구조 작업: 블록 + 레시피 조합 구조 (`docs/COMPOSITION_DESIGN.md`)
 - 열린 오류: `docs/FIXES.md`
 - `!리서치` 의 Notion 저장에는 `NOTION_DB_RESEARCH` 가 필요하다 (`scripts/notion-setup-research-db.ts` 로 만든다)
