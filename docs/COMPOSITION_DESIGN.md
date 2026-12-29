@@ -1,5 +1,7 @@
 # 조합형 구조 설계 — 블록 + 레시피 + 툴루프
 
+> 처음 설계 기록이다. 그 뒤에 달라진 점은 `CURRENT_DESIGN.md` 에 있다.
+
 작성 기준: 2026-11-14 설계 대화 + 2026-11-24 기사 수집 대화 정리 (2026-12-01 문서화).
 선행 문서: `AGENT_HARNESS_DESIGN.md` (Agent / Registry / Runner / AgentResult는 그대로 유지).
 일정: 11월은 봇 3개를 먼저 만들고(Rule of Three), **12월부터** 이 구조로 공통 기능을 뽑는다.

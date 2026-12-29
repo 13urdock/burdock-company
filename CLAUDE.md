@@ -8,6 +8,7 @@ Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current
 
 | 문서 | 언제 읽나 |
 |---|---|
+| **`docs/CURRENT_DESIGN.md`** | **지금 구조. 처음 설계와 달라진 점, 추가된 하네스, 설정 추가하는 법 — 구조를 건드리기 전** |
 | `docs/PROJECT_INSTRUCTIONS_v3.md` | 하네스 규약 10개, 봇 카탈로그(6유형), 대화 방식 — 새 봇·설계 작업 전 |
 | `docs/AGENT_HARNESS_DESIGN.md` | Agent/Registry/Runner/Channel 설계, 유형별 대표 봇, 폴더 구조 |
 | `docs/COMPOSITION_DESIGN.md` | 12월 이후: 블록 + 레시피 + 툴루프 조합 구조, 블로그 레시피, 기사 수집 규칙 |
@@ -27,6 +28,7 @@ Annie의 개인 멀티 에이전트 시스템. NestJS 단일 앱(`C:\dev\current
 - **단일 NestJS 앱 유지.** `apps/` 분리나 별도 레포 금지
 - 크립토·주식 모듈은 분석·교육 목적만. **주문 전송(실거래) 코드는 작성하지 않는다**
 - `.env`, `data/naver-session.json`, 각종 키 파일은 커밋·출력 금지
+- 설정값(시간·횟수·모델·토큰 한도·`.env` 키)은 `src/config/settings.ts` 에만 둔다. 확인은 `npm run settings`
 
 ## 하네스 규약 요약 (전문은 PROJECT_INSTRUCTIONS_v3)
 
@@ -70,14 +72,13 @@ Annie는 Claude Code로 먼저 구현하고, **"내가 원한 기능이 어떻�
   Claude Code 안에서 학습 요청이 오면 `study-guide` 서브에이전트 규칙(`docs/claude-agents/study-guide.md`)을 따른다:
   코드 수정 금지, 예측 먼저 묻기, 답 대신 써주지 않기.
 
-## 현재 상태 메모 (2026-12-01 기준, 바뀌면 갱신)
+## 현재 상태 메모 (2026-12-29 기준, 바뀌면 갱신)
 
-- 회고 봇(A유형)은 하네스 v1 구조로 재작성됨 — `core/agent`(registry·runner), `core/channel`, `core/runlog`,
-  `core/state`, `infra/*`, `agents/reflection`. 2026-11-29 Discord에서 정리·Notion 저장까지 동작 확인.
-  **이 코드는 워크트리 `.claude/worktrees/agent-design-implementation-8610d3`(브랜치 `claude/agent-design-implementation-8610d3`)에 있고, main에는 아직 없음.**
+- 지금 구조와 계획에서 달라진 점: `docs/CURRENT_DESIGN.md`
+- 아직 `main` 에 없는 브랜치 (오른쪽이 왼쪽을 포함):
+  `feat/skill-registry-reflection-lookup` → `feat/deterministic-check` → `refactor/cleanup`
+- Discord 에서 동작을 확인한 것: `!회고` 정리·저장, #메인 라우터와 이어지는 대화. 그 뒤에 만든 봇·감시자는 확인 전
 - 블로그 자동화: `bin/blog.cmd` (`images` / `post` / `all` / `login`), 글은 `src/blog/<날짜-슬러그>/post.md`
 - 다음 구조 작업: 블록 + 레시피 조합 구조 (`docs/COMPOSITION_DESIGN.md`)
-- 열린 오류 (`docs/FIXES.md`):
-  - F-1 일간 회고 Notion 저장 구조 — 하루 1페이지, 제목은 요약, 본문은 일간회고 템플릿, 같은 날 재실행은 내용에 따라 이어쓰기/수정
-  - F-2 회고 확인 대기 60초 → 10분 + "추가한 내용 반영해서 다시 정리" 버튼
-- Notion DB 키: `NOTION_DB_DAILY` / `WEEKLY` / `MONTHLY` / `STUDY`(학습 기록). `STUDY`는 Annie가 워크트리 `.env`로 옮기기로 함 → 병합 후 존재 확인
+- 열린 오류: `docs/FIXES.md`
+- `!리서치` 의 Notion 저장에는 `NOTION_DB_RESEARCH` 가 필요하다 (`scripts/notion-setup-research-db.ts` 로 만든다)

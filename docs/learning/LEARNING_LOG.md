@@ -14,6 +14,7 @@
 - [ ] 7. Notion 매핑 (`infra/notion/notion.map.ts`)
 - [ ] 8. Prisma 스키마 (`Entry.kind`, `AgentRun`, `AgentState`)
 - [ ] 9. 이어지는 대화 — LLM 은 stateless, messages 배열·컨텍스트 창·압축(compaction)·세션 경계 (`core/conversation/`, `agents/chat/`)
+- [ ] 10. 설정을 한곳에서 읽기 — 단일 출처(single source of truth), 타입으로 추론되는 설정 객체, 린트로 우회 막기 (`src/config/`)
 
 ## 세션 기록
 

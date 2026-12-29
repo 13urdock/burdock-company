@@ -115,10 +115,16 @@ Invoke-RestMethod -Method Post -Uri http://localhost:3000/entries `
 Invoke-RestMethod http://localhost:3000/entries/today
 ```
 
-### Environment variables
+### Configuration
 
-See `.env.example`. The main ones are `DISCORD_BOT_TOKEN`, the `DISCORD_CHANNEL_*` IDs for each topic
-channel, `ANTHROPIC_API_KEY`, `NOTION_REFLECTION_TOKEN`, `NOTION_DB_DAILY` and `DATABASE_URL`.
+Every setting lives in one file, `src/config/settings.ts`: `.env` keys with their defaults, plus the
+timeouts, limits and token budgets of each bot. `.env.example` is generated from it, and `npm run check`
+fails if any other file under `src/` reads `process.env`.
+
+```powershell
+npm run settings                # effective values, missing keys, unused keys (secrets are never printed)
+npm run settings -- --example   # regenerate .env.example
+```
 
 ---
 
