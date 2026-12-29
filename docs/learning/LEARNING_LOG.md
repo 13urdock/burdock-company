@@ -18,6 +18,7 @@
 - [ ] 11. 코어와 화면 분리 — 포트와 어댑터(ports and adapters), 의존 방향, 가짜 화면으로 테스트하기 (`core/io/`, `infra/discord/`)
 - [ ] 12. API 없는 사이트 다루기 — 브라우저 자동화, 고정 대기 대신 결과로 성공 판정, 가짜 화면으로 검증 (`infra/naver/`, `agents/blog/`)
 - [ ] 13. LLM 출력 검증 반복 — 생성과 판정 분리, 구조화된 출력, 어긋난 것만 되돌려 주기, 끝내는 조건 (`agents/blog/blog.writer.ts`, `shared/blog/draft-rules.ts`)
+- [ ] 14. 오래 걸리는 대화 — 기다리는 프로그램과 이벤트마다 깨어나는 프로그램, 상태를 밖에 저장하기, 놓친 이벤트 따라잡기 (`agents/blog/blog.post-flow.ts`, `infra/discord/discord-forum.ts`)
 
 ## 세션 기록
 

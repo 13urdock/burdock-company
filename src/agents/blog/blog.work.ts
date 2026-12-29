@@ -1,22 +1,21 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { parseJsonLoose } from '../../infra/llm/json-parse';
-import type { Source } from '../../infra/llm/web-sources';
 import { PostDraft, renderDraft } from '../../shared/blog/draft';
 import {
   BLOG_DIR,
   DONE_DIR,
   setAsideImages,
 } from '../../shared/blog/post-store';
-import { isRecord } from '../../shared/unknown';
-import type { WritePlan, WriteStyle } from './blog.plan';
+import { isRecord, toText } from '../../shared/unknown';
+import type { Research, WritePlan, WriteStyle } from './blog.plan';
 
 /** 봇이 쓴 글의 작업 기록. post.md 옆에 두고, 나중에 고치거나 근거를 볼 때 읽는다 */
 export interface Work {
   today: string;
   plan: WritePlan;
   style: WriteStyle;
-  sources: Source[];
+  research: Research;
   draft: PostDraft;
   /** 고칠 때 Annie 가 적어준 말. 여기 나온 숫자와 경험은 원고에 써도 된다 */
   notes: string[];
@@ -55,7 +54,12 @@ export function loadWork(name: string): Work | null {
     if (!fs.existsSync(file)) continue;
     const saved = parseJsonLoose(fs.readFileSync(file, 'utf8'));
     // 이 파일은 봇만 쓴다. 큰 덩어리가 있는지만 본다
-    if (isRecord(saved) && isRecord(saved.plan) && isRecord(saved.draft))
+    if (
+      isRecord(saved) &&
+      isRecord(saved.plan) &&
+      isRecord(saved.research) &&
+      isRecord(saved.draft)
+    )
       return saved as unknown as Work;
   }
   return null;
@@ -66,6 +70,33 @@ export function editedByHand(name: string, w: Work): boolean {
   const file = path.join(BLOG_DIR, name, 'post.md');
   const now = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   return now.trim() !== render(w).trim();
+}
+
+/** 네이버에 임시저장하고 _done 으로 옮긴 글인가 */
+export const isSaved = (name: string) =>
+  !fs.existsSync(path.join(BLOG_DIR, name)) &&
+  fs.existsSync(path.join(DONE_DIR, name));
+
+/** 게시판 글 하나와 원고 폴더의 연결. name 이 없으면 아직 원고가 안 나왔다 */
+export interface PostRecord {
+  topic: string;
+  name?: string;
+}
+const recordFile = (id: string) =>
+  path.join(BLOG_DIR, '_posts', `${id.replace(/[^\w-]/g, '_')}.json`);
+
+export function savePostRecord(id: string, r: PostRecord): void {
+  const file = recordFile(id);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(r));
+}
+
+export function loadPostRecord(id: string): PostRecord | null {
+  const file = recordFile(id);
+  if (!fs.existsSync(file)) return null;
+  const r = parseJsonLoose(fs.readFileSync(file, 'utf8'));
+  if (!isRecord(r)) return null;
+  return { topic: toText(r.topic), name: toText(r.name) || undefined };
 }
 
 export function nextTurn(): number {

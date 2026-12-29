@@ -21,6 +21,7 @@ export const TOPICS = [
   'study',
   'crypto', // 코인 알림 (이벤트 비서)
   'notify', // 노션 변화 등 비서 알림
+  'blog', // 원고 하나 = 게시판(포럼) 글 하나
 ] as const;
 export type TopicKey = (typeof TOPICS)[number];
 

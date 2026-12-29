@@ -11,6 +11,8 @@ import {
 import { asArray, errorMessage, isRecord, toText } from '../../shared/unknown';
 import { Research, validatePlan, WritePlan, WriteStyle } from './blog.plan';
 import {
+  COMMENT_PROMPT,
+  commentMessage,
   buildFactPrompt,
   buildPlanPrompt,
   planMessage,
@@ -130,6 +132,21 @@ export class BlogWriter {
     return { draft: best.draft, left: best.left, rewrites };
   }
 
+  /** 댓글이 무엇을 해 달라는 말인지. post 는 지금 원고 전문 */
+  readComment(o: {
+    plan: WritePlan;
+    research: string;
+    post: string;
+    comment: string;
+  }): Promise<Comment> {
+    return this.askJson(
+      COMMENT_PROMPT,
+      commentMessage(o),
+      validateComment,
+      settings.blog.reviewMaxTokens,
+    );
+  }
+
   private rewrite(
     base: string,
     draft: PostDraft,
@@ -200,6 +217,21 @@ export class BlogWriter {
       ];
     }
   }
+}
+
+const ACTIONS = ['change', 'replan', 'save', 'answer'] as const;
+export interface Comment {
+  action: (typeof ACTIONS)[number];
+  answer: string;
+}
+
+function validateComment(v: unknown): Comment {
+  if (!isRecord(v)) throw new Error('JSON 객체가 아님');
+  const action = ACTIONS.find((a) => a === v.action);
+  if (!action) throw new Error(`action 은 ${ACTIONS.join(', ')} 중 하나`);
+  const answer = toText(v.answer).trim();
+  if (action === 'answer' && !answer) throw new Error('answer 가 비었음');
+  return { action, answer };
 }
 
 /** 원고에 없는 문장을 지적한 것은 버린다 */

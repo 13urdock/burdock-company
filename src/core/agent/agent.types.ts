@@ -9,6 +9,8 @@ export type Trigger =
   | { kind: 'command'; name: string; sub?: string; argHint?: string }
   | { kind: 'schedule'; cron: string; label?: string }
   | { kind: 'event'; topic: string }
+  /** topic 게시판(포럼)의 새 글과 댓글. 입력은 PostInput */
+  | { kind: 'post'; topic: string }
   | { kind: 'http'; method: 'GET' | 'POST'; path: string };
 
 /** 하위 명령 앞에 붙는 기호. '!회고 @조회' */
@@ -73,4 +75,19 @@ export interface CommandInput {
   args: string;
   /** #메인 자연어로 불렸을 때의 원문 ("지난주 회고 보여줘"). 명령어로 불렸으면 없음 */
   text?: string;
+}
+
+/** post 트리거로 실행될 때의 입력 */
+export interface PostInput {
+  text: string;
+  post: BoardPost;
+}
+
+/** 게시판 글 하나. 실행할 때의 channel 이 그 글이고, channel.id 가 글의 id 다 */
+export interface BoardPost {
+  title: string;
+  /** 글에 붙은 태그 이름들 */
+  tags: string[];
+  /** 사람이 글을 새로 열었다 (false 면 있던 글의 댓글) */
+  isNew: boolean;
 }

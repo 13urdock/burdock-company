@@ -1,4 +1,5 @@
 import type { Channel } from '../channel/channel.types';
+import type { BoardPost } from '../agent/agent.types';
 import type { TopicKey } from '../router/router.types';
 
 /**
@@ -20,6 +21,8 @@ export interface IncomingMessage {
   url: string;
   /** 그 자리에서 답하고 되묻기. reply.id 는 화면끼리 겹치지 않아야 한다 */
   reply: Channel;
+  /** 게시판(포럼) 글이나 그 댓글이면. topic 은 어느 게시판인지 */
+  post?: BoardPost & { topic: TopicKey };
   /** 요청을 주제별 자리로 옮겨 진행한다. 그 자리가 없거나 여기와 같으면 null */
   openTopic(topic: TopicKey): Promise<TopicChannel | null>;
 }

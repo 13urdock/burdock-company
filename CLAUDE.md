@@ -79,7 +79,7 @@ Annie는 Claude Code로 먼저 구현하고, **"내가 원한 기능이 어떻�
 - 아직 `main` 에 없는 브랜치 (오른쪽이 왼쪽을 포함):
   `feat/skill-registry-reflection-lookup` → `feat/deterministic-check` → `refactor/cleanup` → `refactor/io-boundary` → `feat/blog-agent`
 - Discord 에서 동작을 확인한 것: `!회고` 정리·저장, #메인 라우터와 이어지는 대화. 그 뒤에 만든 봇·감시자는 확인 전
-- 블로그 글쓰기: `!블로그 쓰기 <주제>`. 셀 수 있는 규칙은 `src/shared/blog/draft-rules.ts`, 나머지는 `writer.prompt.ts`. 진짜 모델로는 확인 전
+- 블로그 글쓰기: `!블로그 쓰기 <주제>` → #블로그 포럼에 글 하나 (`DISCORD_CHANNEL_BLOG`, 경제 블로그 태그), 댓글로 수정·저장. 진짜 포럼에서는 확인 전. 셀 수 있는 규칙은 `src/shared/blog/draft-rules.ts`, 나머지는 `writer.prompt.ts`. 진짜 모델로는 확인 전
 - 블로그: #메인 `!블로그`, 터미널 `bin/blog.cmd` 는 같은 봇. 원고 `src/blog/<날짜-슬러그>/post.md`, 저장한 글은 `src/blog/_done/`. 진짜 네이버에서는 개편 뒤 확인 전
 - 다음 구조 작업: 블록 + 레시피 조합 구조 (`docs/COMPOSITION_DESIGN.md`)
 - 열린 오류: `docs/FIXES.md`

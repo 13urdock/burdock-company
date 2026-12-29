@@ -3,14 +3,14 @@ import { EntriesService } from '../../shared/entries/entries.service';
 import { agentContext } from '../agent/agent-context';
 import { AgentRegistry } from '../agent/agent.registry';
 import { AgentRunner } from '../agent/agent.runner';
-import type { CommandInput } from '../agent/agent.types';
+import type { CommandInput, PostInput } from '../agent/agent.types';
 import { RouterService } from '../router/router.service';
 import { ActiveConversationService } from '../state/active-conversation.service';
 import type { IncomingMessage } from './io.types';
 
 /**
  * 모든 화면에서 들어온 글이 처음 지나는 곳. 어디서 왔는지는 모른다.
- * #메인 이면 라우터로. 그 외에는 명령어면 해당 봇, 아니면 회고 메모로 저장.
+ * 게시판(포럼) 글이면 그 게시판을 맡은 봇에게. #메인 이면 라우터로. 그 외에는 명령어면 해당 봇, 아니면 회고 메모로 저장.
  */
 @Injectable()
 export class InboxService {
@@ -26,6 +26,27 @@ export class InboxService {
 
   async receive(msg: IncomingMessage): Promise<void> {
     const matched = this.registry.matchCommand(msg.text);
+
+    // 게시판 글의 댓글은 언제나 그 글을 맡은 봇에게. 메모로 저장하지 않는다
+    const board = msg.post && this.registry.boardAgent(msg.post.topic);
+    if (!matched && msg.post && board) {
+      const { topic, ...post } = msg.post;
+      const input: PostInput = {
+        text: msg.text.trim(),
+        post,
+      };
+      await this.runner.run(
+        board,
+        agentContext(board, this.logger, {
+          userId: msg.userId,
+          input,
+          channel: msg.reply,
+        }),
+        `post:${topic}`,
+      );
+      return;
+    }
+
     const waiting = this.conversations.get(msg.userId, msg.reply.id);
 
     if (!matched && waiting === 'reflection') {

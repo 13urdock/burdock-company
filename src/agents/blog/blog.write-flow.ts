@@ -28,7 +28,9 @@ const SAVE = '이미지 만들고 네이버 저장';
 const REVISE = '고쳐 쓰기';
 const KEEP = '원고만 두기';
 
-/** 주제 → 자료 → 기획 확인 → 원고 → 읽고 고치기. 네이버에는 여기서 손대지 않는다 */
+/** 게시판이 없는 화면(터미널 등)에서 쓰는 순서. 게시판이 있으면 blog.post-flow.ts
+ * 주제 → 자료 → 기획 확인 → 원고 → 읽고 고치기. 네이버에는 여기서 손대지 않는다
+ */
 @Injectable()
 export class BlogWriteFlow {
   constructor(private readonly writer: BlogWriter) {}
@@ -76,12 +78,11 @@ export class BlogWriteFlow {
     const written = await this.writer.write({ plan, style, today }, (m) =>
       ctx.log(m),
     );
-    const { sources } = research;
     const work: Work = {
       today,
       plan,
       style,
-      sources,
+      research,
       draft: written.draft,
       notes: [],
     };
@@ -112,7 +113,9 @@ export class BlogWriteFlow {
     written: Written,
   ): Promise<WriteOutcome> {
     await ctx.channel.send(renderDraft(work.draft, work.style.quotes));
-    await ctx.channel.send(report(name, work, written));
+    await ctx.channel.send(
+      `${report(work, written)}\n팩트별 출처는 \`!블로그 근거 ${name}\``,
+    );
     const picked = await this.choose(ctx, '원고 읽어보고 골라줘.', [
       SAVE,
       REVISE,
@@ -180,7 +183,7 @@ export class BlogWriteFlow {
 const bullets = (title: string, items: string[]) =>
   items.length ? [`**${title}**`, ...items.map((i) => `- ${i}`)] : [];
 
-function describePlan(p: WritePlan, sources: Source[]): string {
+export function describePlan(p: WritePlan, sources: Source[]): string {
   return [
     `🧭 **${p.question}**`,
     `답: ${p.answer}`,
@@ -204,7 +207,7 @@ function withLinks(f: WritePlan['facts'][number], sources: Source[]): string {
   return `${f.text} ${links.join(' ')}`;
 }
 
-function report(name: string, w: Work, r: Written): string {
+export function report(w: Work, r: Written): string {
   const chars = [...w.draft.stages.flat().flatMap((p) => p.lines)]
     .concat(w.draft.quotes)
     .reduce((n, l) => n + count(l), 0);
@@ -221,7 +224,6 @@ function report(name: string, w: Work, r: Written): string {
     ...bullets('확인이 필요해', w.plan.unverified),
     ...bullets('시점에 따라 바뀔 수 있는 수치', w.plan.changing),
     '직접 채울 곳: [링크1], [광고], 관련 글 제목 2개. 뉴스 캡처는 못 구해서 이미지1은 일반 사진이 들어가.',
-    `팩트별 출처는 \`!블로그 근거 ${name}\``,
   ].join('\n');
 }
 
@@ -231,7 +233,7 @@ export function describeEvidence(w: Work): string {
     `📎 **${w.draft.title}**`,
     ...w.plan.facts.flatMap((f, i) => [
       `${i + 1}. ${f.text}`,
-      ...w.sources
+      ...w.research.sources
         .filter((s) => f.sources.includes(s.n))
         .flatMap((s) => [
           `   - ${s.title} <${s.url}>`,

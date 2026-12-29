@@ -7,6 +7,7 @@ import type {
   AgentRoute,
   Capability,
   CommandInput,
+  PostInput,
   Trigger,
 } from '../../core/agent/agent.types';
 import type { Draft } from '../../infra/naver/naver-editor';
@@ -23,6 +24,7 @@ import {
 import { errorMessage } from '../../shared/unknown';
 import { BlogImages } from './blog.images';
 import { loadWork } from './blog.work';
+import { BlogPostFlow } from './blog.post-flow';
 import {
   BlogWriteFlow,
   describeEvidence,
@@ -49,11 +51,11 @@ const NEEDS_POSTS: Step[] = ['images', 'save'];
 const CANCEL = '취소';
 
 /**
- * !블로그 — 홈판 규칙대로 원고를 쓰고(blog.write-flow.ts), src/blog 의 원고에 이미지를 만들고 네이버에 임시저장한다. 발행은 사람이 한다.
- * 부른 자리에서 그대로 진행한다 (topic: main). 터미널에서는 scripts/blog.ts 가 같은 봇을 부른다.
+ * !블로그 — 홈판 규칙대로 원고를 쓰고(blog.post-flow.ts, 게시판이 없으면 blog.write-flow.ts), src/blog 의 원고에 이미지를 만들고 네이버에 임시저장한다. 발행은 사람이 한다.
+ * 새 글은 #블로그 포럼에서 댓글로 주고받고, 나머지는 부른 자리에서 진행한다 (topic: main). 터미널에서는 scripts/blog.ts 가 같은 봇을 부른다.
  */
 @Injectable()
-export class BlogAgent implements Agent<CommandInput> {
+export class BlogAgent implements Agent<CommandInput | PostInput> {
   readonly id = 'blog';
   readonly name = '블로그';
   readonly triggers: Trigger[] = [
@@ -63,35 +65,70 @@ export class BlogAgent implements Agent<CommandInput> {
       argHint:
         '[쓰기 <주제> | 이미지 저장 | 고치기 <폴더> | 근거 <폴더> | 로그인]',
     },
+    { kind: 'post', topic: 'blog' },
   ];
   readonly needs: Capability[] = ['interactive', 'llm', 'longRunning'];
   readonly route: AgentRoute = {
     intent: 'blog',
     topic: 'main',
     capability:
-      '주제를 받아 네이버 블로그 글 원고 쓰기 (웹 검색으로 팩트 확인, 홈판 규칙 검사). 쓴 원고 고치기, 목록 보기, 썸네일·이미지 만들기, 네이버에 임시저장, 네이버 로그인. 발행은 못 함.',
+      '주제를 받아 네이버 블로그 글 원고 쓰기 (웹 검색으로 팩트 확인, 홈판 규칙 검사). 원고는 #블로그 포럼에 글로 올리고 댓글로 고침, 목록 보기, 썸네일·이미지 만들기, 네이버에 임시저장, 네이버 로그인. 발행은 못 함.',
   };
 
-  /** 창 하나로 글을 쓰므로 한 번에 하나만 */
-  private busy = false;
+  /** 창 하나로 글을 쓰므로 한 번에 하나만. 명령은 거절하고, 댓글은 줄을 세운다 */
+  private running = 0;
+  private last: Promise<unknown> = Promise.resolve();
+  /** 게시판 글 id → 아직 못 본 댓글 */
+  private readonly comments = new Map<string, string[]>();
 
   constructor(
     private readonly images: BlogImages,
     private readonly naver: NaverBlogService,
     private readonly writing: BlogWriteFlow,
+    private readonly posts: BlogPostFlow,
   ) {}
 
-  async run(ctx: AgentContext<CommandInput>): Promise<AgentResult> {
-    if (this.busy) {
+  async run(ctx: AgentContext<CommandInput | PostInput>): Promise<AgentResult> {
+    const { input } = ctx;
+    if ('post' in input) return this.comment(ctx, input);
+    if (this.running) {
       await ctx.channel.send('앞의 블로그 작업이 아직 안 끝났어.');
       return fail('이미 작업 중', 'BAD_INPUT');
     }
-    this.busy = true;
+    return this.inTurn(() => this.start({ ...ctx, input }));
+  }
+
+  private async inTurn<T>(work: () => Promise<T>): Promise<T> {
+    this.running++;
+    const turn = this.last.then(work);
+    this.last = turn.catch(() => {}); // 앞 작업이 실패해도 다음은 한다
     try {
-      return await this.start(ctx);
+      return await turn;
     } finally {
-      this.busy = false;
+      this.running--;
     }
+  }
+
+  /** 기다리는 동안 같은 글에 달린 댓글은 모아서 한 번에 본다 */
+  private async comment(
+    ctx: AgentContext,
+    { post, text }: PostInput,
+  ): Promise<AgentResult> {
+    const id = ctx.channel.id;
+    this.comments.set(id, [...(this.comments.get(id) ?? []), text]);
+    const busy = this.running > 0;
+    const done = this.inTurn(async () => {
+      const texts = this.comments.get(id);
+      if (!texts) return { ok: true, summary: '앞 댓글과 함께 처리함' };
+      this.comments.delete(id);
+      const all = texts.filter(Boolean).join('\n\n');
+      return this.afterWriting(ctx, await this.posts.comment(ctx, post, all));
+    });
+    if (busy)
+      await ctx.channel
+        .send('댓글 봤어. 지금 하는 블로그 작업이 끝나면 이어서 할게.')
+        .catch(() => {});
+    return done;
   }
 
   private async start(ctx: AgentContext<CommandInput>): Promise<AgentResult> {
@@ -146,7 +183,10 @@ export class BlogAgent implements Agent<CommandInput> {
       topic = r.status === 'answered' ? r.value.trim() : '';
       if (!topic) return fail('주제 없음', 'ASK_TIMEOUT');
     }
-    return this.afterWriting(ctx, await this.writing.create(ctx, topic));
+    const r =
+      (await this.posts.open(ctx, topic)) ??
+      (await this.writing.create(ctx, topic));
+    return this.afterWriting(ctx, r);
   }
 
   private async revise(

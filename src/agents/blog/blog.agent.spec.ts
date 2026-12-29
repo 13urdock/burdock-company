@@ -10,6 +10,7 @@ import * as store from '../../shared/blog/post-store';
 import { parsePostMd } from '../../shared/blog/post-md';
 import { BlogAgent, toDraft } from './blog.agent';
 import { type BlogImages, extractHtml } from './blog.images';
+import { BlogPostFlow } from './blog.post-flow';
 import { BlogWriteFlow } from './blog.write-flow';
 
 jest.mock('../../shared/blog/post-store', () => ({
@@ -72,6 +73,7 @@ function setup(
     images as BlogImages,
     naver as NaverBlogService,
     new BlogWriteFlow(null as never),
+    new BlogPostFlow(null as never),
   );
   const sent: string[] = [];
   const asked: AskSpec[] = [];
@@ -98,6 +100,48 @@ function setup(
   return { run, sent, asked, saved, filled, archived };
 }
 const answer = (value: string): AskResult => ({ status: 'answered', value });
+
+describe('댓글 차례', () => {
+  it('일하는 동안 달린 댓글은 버리지 않고 모아서 한 번에 처리한다', async () => {
+    const seen: string[] = [];
+    let release = () => {};
+    const posts: Pick<BlogPostFlow, 'comment'> = {
+      comment: async (_ctx, _post, text) => {
+        seen.push(text);
+        await new Promise<void>((r) => (release = r));
+        return { status: 'written', name: 'a', title: 'a', saveNow: false };
+      },
+    };
+    const none = null as never;
+    const agent = new BlogAgent(none, none, none, posts as BlogPostFlow);
+    const sent: string[] = [];
+    const say = (text: string) =>
+      agent.run(
+        agentContext(agent, new Logger('test'), {
+          userId: 'u',
+          input: { text, post: { title: 't', tags: [], isNew: false } },
+          channel: {
+            kind: 'interactive',
+            id: '1',
+            send: (t) => Promise.resolve(void sent.push(t)),
+            ask: () => Promise.resolve({ status: 'timeout' }),
+          },
+        }),
+      );
+    const settle = () => new Promise((r) => setImmediate(r));
+    const all = [say('하나')];
+    await settle();
+    all.push(say('둘'), say('셋'));
+    await settle();
+    expect(seen).toEqual(['하나']);
+    expect(sent).toHaveLength(2);
+    release();
+    await settle();
+    expect(seen).toEqual(['하나', '둘\n\n셋']);
+    release();
+    expect((await Promise.all(all)).every((r) => r.ok)).toBe(true);
+  });
+});
 
 describe('BlogAgent', () => {
   it('인자가 없으면 고를 때까지 아무것도 하지 않는다', async () => {

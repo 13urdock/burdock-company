@@ -1,9 +1,19 @@
+import { Logger } from '@nestjs/common';
 import { Channel as DiscordPlace, Message } from 'discord.js';
-import type { AskResult, AskSpec } from '../../core/channel/channel.types';
+import type {
+  AskResult,
+  AskSpec,
+  Channel,
+} from '../../core/channel/channel.types';
 import type { TopicChannel } from '../../core/io/io.types';
+import { errorMessage } from '../../shared/unknown';
 import { settings } from '../../config/settings';
 import { askChoice, askYesNo, ButtonTarget, Post } from './confirm-buttons';
 import { splitMessage } from './split-message';
+
+const logger = new Logger('Discord');
+/** 스레드 이름의 최대 길이 */
+export const MAX_TITLE = 100;
 
 const answered = (value: string): AskResult => ({ status: 'answered', value });
 const TIMEOUT: AskResult = { status: 'timeout' };
@@ -21,6 +31,8 @@ export class DiscordTalkChannel implements TopicChannel {
     private readonly place: DiscordPlace,
     userId: string,
     post: (payload: Post) => Promise<Message>,
+    /** 포럼에 글 열기 (discord-forum.ts). 없으면 이 자리에서는 못 연다 */
+    readonly openPost?: Channel['openPost'],
   ) {
     this.target = {
       userId,
@@ -42,6 +54,17 @@ export class DiscordTalkChannel implements TopicChannel {
 
   get firstUrl(): string | undefined {
     return this.first?.url;
+  }
+
+  rename(title: string): void {
+    const { place } = this;
+    if (!place.isThread() || place.name === title) return;
+    // Discord 가 이름 바꾸기를 늦출 수 있어서 기다리지 않는다
+    place
+      .setName(title.slice(0, MAX_TITLE))
+      .catch((e: unknown) =>
+        logger.warn(`글 제목을 못 바꿈: ${errorMessage(e)}`),
+      );
   }
 
   async send(text: string): Promise<void> {

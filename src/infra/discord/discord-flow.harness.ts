@@ -26,6 +26,7 @@ export class FakeDiscord {
   channel(id: string) {
     return {
       id,
+      isThread: () => false,
       isSendable: () => true,
       send: (p: unknown) => this.post(`#${id}`, p),
       awaitMessages: ({ time }: { time: number }) => {

@@ -113,6 +113,10 @@ export function buildSettings(env: EnvReader) {
           'DISCORD_CHANNEL_NOTIFY',
           'Notion 변화 알림 (비우면 #알림 으로)',
         ),
+        blog: env.id(
+          'DISCORD_CHANNEL_BLOG',
+          '#블로그 포럼 — 원고 하나가 글 하나. 비우면 #메인 에서 진행',
+        ),
       },
       /** 따로 정하지 않은 버튼 질문의 대기 시간 */
       askTimeoutMs: 60 * SEC,
@@ -182,6 +186,8 @@ export function buildSettings(env: EnvReader) {
 
     /** !블로그 */
     blog: {
+      /** 봇이 여는 포럼 글에 붙이는 태그. 글쓰기 규칙이 경제 글 기준이라 지금은 하나뿐 */
+      forumTag: '경제 블로그',
       naverId: env.id('NAVER_BLOG_ID', '네이버 블로그 아이디 — !블로그 저장'),
       unsplashKey: env.secret(
         'UNSPLASH_ACCESS_KEY',

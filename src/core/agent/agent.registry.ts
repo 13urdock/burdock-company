@@ -26,6 +26,7 @@ export class AgentRegistry {
   private byCommand = new Map<string, Agent>();
   private bySub = new Map<string, Agent>();
   private byIntent = new Map<string, Agent>();
+  private byBoard = new Map<string, Agent>();
 
   constructor(private readonly agents: Agent[]) {
     for (const a of agents) {
@@ -37,6 +38,11 @@ export class AgentRegistry {
         this.byIntent.set(a.route.intent, a);
       }
       for (const t of a.triggers) {
+        if (t.kind === 'post') {
+          if (this.byBoard.has(t.topic))
+            throw new Error(`게시판을 두 봇이 맡음: ${t.topic}`);
+          this.byBoard.set(t.topic, a);
+        }
         if (t.kind !== 'command') continue;
         if (t.sub !== undefined) {
           if (!t.sub || /\s/.test(t.sub) || t.sub.startsWith(SUB_PREFIX))
@@ -65,6 +71,11 @@ export class AgentRegistry {
   /** route(스킬 선언)가 있는 봇의 의도 → 봇 */
   byIntentName(intent: string) {
     return this.byIntent.get(intent);
+  }
+
+  /** 이 게시판의 글과 댓글을 맡은 봇 */
+  boardAgent(topic: string) {
+    return this.byBoard.get(topic);
   }
 
   /** 주 명령 아래 등록된 하위 명령 이름들 */
